@@ -3830,7 +3830,7 @@ function _ngCollect(d) {
 //   特定技能1号の企業フォーム（type=company）で分野が介護のとき、就業場所ごとに
 //   「現在受け入れている1号特定技能外国人の数」「日本人等の常勤の介護職員の数（計・内訳4つ）」を聞く。
 //   分野はURLの field、なければ form_company_field で案件から取得（農業の11-1号と同じ）。
-//   URLに kaigo=skip が付いていたら聞かない（案シスで「同じ就業先で30日以内に確認済み」のとき聞かないを選んだ場合）。
+//   URLに kaigo=skip が付いていたら聞かない（案シスで、同じ就業先を前に確認済みのとき「聞き直さない」を選んだ場合）。
 //   回答キー: kaigoOfficeKana（事業所名のふりがな）/ kaigoSsw1 / kaigoStaffTotal / kaigoStaffJp / kaigoStaffEpa / kaigoStaffKaigo / kaigoStaffMibun / kaigoCheckDate
 //             2か所目以降は office{n}KaigoSsw1 … office{n}KaigoStaffMibun
 var _kgField = applicantField;
