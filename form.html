@@ -222,7 +222,8 @@ html { scroll-padding-top: 70px; scroll-padding-bottom: 200px; }
 </div>
 
 <script>
-var FORM_VERSION = 'ver.20261130.05'; // 介護タブ：URLに分野が無いとき、会社に介護の案件が1件でもあれば候補として出す（form_company_fields）。介護と他の分野の両方があるときは「今回、介護の事業所で働く方の申請はありますか？」を聞き、はいのときだけ人数を聞く（kgHas）
+var FORM_VERSION = 'ver.20261130.06'; // 介護タブを付けるかは大房（案シス）の判断：URLの field=介護 か、会社の案件が介護だけのときだけ出す。介護と他の分野が混ざる会社に「今回介護はありますか？」と聞くのはやめた
+// var FORM_VERSION = 'ver.20261130.05'; // 介護タブ：URLに分野が無いとき、会社に介護の案件が1件でもあれば候補として出す（form_company_fields）。介護と他の分野の両方があるときは「今回、介護の事業所で働く方の申請はありますか？」を聞き、はいのときだけ人数を聞く（kgHas）
 // var FORM_VERSION = 'ver.20261130.04'; // 介護だけのリンク：就業場所は大房が案シスで選んで渡す（kgs）だけにし、会社に事業所名を入力させる欄をやめた。見つからないときは担当者への連絡を案内して送信させない
 // var FORM_VERSION = 'ver.20261130.03'; // 介護だけのリンク：就業場所は kgs=（8桁のid）で受け取り、前回の人数は開いたときに form_kaigo_offices で読む（URLを短く）。前回の人数が入っている事業所は「今日時点の人数を確認しました」のチェックを必須に（kaigoPrevConfirmed）
 // var FORM_VERSION = 'ver.20261130.02'; // 介護 1-2号：①1号の数は「更新は本人を含む／認定・変更は含めない」（URLの app=更新 などで出し分け、無ければ両方を案内）②介護だけのリンク（part=kaigo・kgo=就業場所の一覧と前回の人数）を追加。2弾目以降・催促・人数の更新依頼に使う。会社情報・雇用条件は送らない ③送信日は kaigoHearingDate（直近ヒアリング日）
@@ -3845,7 +3846,7 @@ function _ngCollect(d) {
 var _kgField = applicantField || (formPartKg ? '介護' : '');
 var _kgSkip = (params.get('kaigo') === 'skip');
 function _kgOn() { return type === 'company' && !_kgSkip && /介護/.test(_kgField || ''); }
-// ver.20261130.05: URLに分野が無く、会社に介護と他の分野の案件があるとき＝介護タブを「候補」として出し、今回介護の就業場所があるかを聞く
+// ver.20261130.05→.06: 介護と他の分野が混ざる会社で「今回介護はありますか？」を会社に聞く形はやめた（_kgMaybe は常に false。聞く欄 kgHasWrap は出さない）
 var _kgMaybe = false;
 function _kgActive() { return _kgOn() && (!_kgMaybe || val('f-kgHas') === 'はい'); }
 function _kgLoadFields() {
@@ -3855,9 +3856,10 @@ function _kgLoadFields() {
     .then(function(a){
       a = Array.isArray(a) ? a : [];
       var kg = a.filter(function(f){ return /介護/.test(f || ''); }).length;
-      if (!kg) return;
+      // ver.20261130.06: 介護を聞くかは大房（案シス）が決める。会社には聞かない。
+      //   URLに分野が無いときは、会社の案件が介護だけのときだけ介護タブを出す（介護と他の分野が混ざる会社は、案シスが field=介護 を付けたときだけ）
+      if (!kg || kg < a.length) return;
       _kgField = '介護';
-      _kgMaybe = kg < a.length;   // 介護以外の分野もある
       try { _tkApplyToggles(); _updateReqRemain(); } catch(e) {}
     })
     .catch(function(e){ console.error('company fields load error (ignored):', e); });
