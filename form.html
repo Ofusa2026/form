@@ -222,7 +222,8 @@ html { scroll-padding-top: 70px; scroll-padding-bottom: 200px; }
 </div>
 
 <script>
-var FORM_VERSION = 'ver.20261130.06'; // 介護タブを付けるかは大房（案シス）の判断：URLの field=介護 か、会社の案件が介護だけのときだけ出す。介護と他の分野が混ざる会社に「今回介護はありますか？」と聞くのはやめた
+var FORM_VERSION = 'ver.20261130.07'; // 介護タブの案内：常勤の意味（パート・短時間は含めない）、技能実習生・EPA候補者・留学生・特定技能は日本人等に入れない、数えるのはこの事業所だけ（運用要領に合わせる）。いない欄は0を入力
+// var FORM_VERSION = 'ver.20261130.06'; // 介護タブを付けるかは大房（案シス）の判断：URLの field=介護 か、会社の案件が介護だけのときだけ出す。介護と他の分野が混ざる会社に「今回介護はありますか？」と聞くのはやめた
 // var FORM_VERSION = 'ver.20261130.05'; // 介護タブ：URLに分野が無いとき、会社に介護の案件が1件でもあれば候補として出す（form_company_fields）。介護と他の分野の両方があるときは「今回、介護の事業所で働く方の申請はありますか？」を聞き、はいのときだけ人数を聞く（kgHas）
 // var FORM_VERSION = 'ver.20261130.04'; // 介護だけのリンク：就業場所は大房が案シスで選んで渡す（kgs）だけにし、会社に事業所名を入力させる欄をやめた。見つからないときは担当者への連絡を案内して送信させない
 // var FORM_VERSION = 'ver.20261130.03'; // 介護だけのリンク：就業場所は kgs=（8桁のid）で受け取り、前回の人数は開いたときに form_kaigo_offices で読む（URLを短く）。前回の人数が入っている事業所は「今日時点の人数を確認しました」のチェックを必須に（kaigoPrevConfirmed）
@@ -3893,7 +3894,11 @@ function _kgCardHtml() {
   return '<div class="card tk-kg-card" id="tkKaigoCard" style="display:none;"><div class="section-title">介護分野 事業所の概要（1-2号）</div>' +
     '<div style="font-size:11.5px;color:#9a3412;background:#fff7ed;border:1px solid #fed7aa;border-radius:8px;padding:8px 10px;margin-bottom:10px;line-height:1.6;">🧓 介護分野の「事業所の概要書（分野参考様式第1-2号）」に書く内容です。<br>' +
     (formPartKg ? '下の就業場所ごとに、事業所名のふりがなと人数を入力してください。<br>' : '就業場所（事業所名・住所）は「② 雇用条件」の<b>就業場所</b>に入力した内容を表示しています。就業場所ごとに人数を入力してください。<br>') +
-    '<span style="color:#6b7280;">常勤の介護職員＝介護等を主たる業務とする常勤職員です。事務職員・就労支援の職員・看護師・准看護師は含めません（医療機関の看護補助者は含めます）。</span></div>' +
+    '<span style="color:#6b7280;">数える人（厚生労働省・出入国在留管理庁の介護分野の運用要領より）<br>' +
+    '・<b>常勤の介護職員</b>＝介護等を主たる業務として行う<b>常勤</b>の職員。常勤とは、その事業所で常勤として勤務すべき時間をすべて勤務している方です（パート・短時間勤務の方は含めません）。<br>' +
+    '・事務職員、就労支援を行う職員、看護業務を行う看護師・准看護師は含めません（医療機関の看護補助者は含めます）。<br>' +
+    '・<b>技能実習生・EPA介護福祉士候補者・留学生・特定技能の方</b>は、下の「日本人等」のどの欄にも入れません。<br>' +
+    '・数えるのは、この就業場所（事業所）で働いている方だけです。</span></div>' +
     '<div id="kgHasWrap" style="display:none;"><div class="field"><label>今回の依頼に、介護の事業所で働く方の申請はありますか？<span class="req">*</span></label>' +
       '<div style="font-size:11px;color:#6b7280;margin:-2px 0 4px;">介護の申請があるときだけ、下の就業場所ごとの人数を入力してください。</div>' +
       '<select id="f-kgHas" onchange="_kgApply();try{_updateReqRemain();}catch(e){}" style="width:100%;padding:11px 12px;border:1.5px solid #e5e7eb;border-radius:10px;font-size:16px;background:#fff;"><option value="">---</option><option value="はい">はい（介護の事業所がある）</option><option value="いいえ">いいえ（今回は介護の申請はない）</option></select></div></div>' +
@@ -3917,13 +3922,14 @@ function _kgBlockHtml(n) {
   var num = function(k, lbl, note) {
     return '<div class="field"><label>' + lbl + '<span class="req">*</span></label>' +
       (note ? '<div style="font-size:11px;color:#6b7280;margin:-2px 0 4px;">' + note + '</div>' : '') +
-      '<div style="display:flex;align-items:center;gap:6px;"><input type="number" min="0" step="1" inputmode="numeric" id="' + _kgId(n, k) + '" placeholder="0" oninput="_kgSum(\'' + (n || '') + '\')" style="' + inp + 'max-width:140px;"><span style="font-size:13px;">人</span></div></div>';
+      '<div style="display:flex;align-items:center;gap:6px;"><input type="number" min="0" step="1" inputmode="numeric" id="' + _kgId(n, k) + '" placeholder="" oninput="_kgSum(\'' + (n || '') + '\')" style="' + inp + 'max-width:140px;"><span style="font-size:13px;">人</span></div></div>';
   };
   var h = '<div class="kg-office" data-kg="' + (n || '') + '" style="background:#fff;border:1.5px solid #fed7aa;border-radius:10px;padding:10px 12px;margin:0 0 12px;">';
   h += '<div class="kg-head" style="background:#fff7ed;border-radius:8px;padding:8px 10px;margin-bottom:10px;"></div>';
   h += '<div class="field"><label>事業所名（ふりがな）<span class="req">*</span></label><input type="text" id="' + _kgId(n, 'Kana') + '" placeholder="例: あにすとへるぱーすてーしょんさかいはまでら" style="' + inp + '"></div>';
   h += num('Ssw1', KG_ITEMS[0][1], _kgSswNote());
-  h += '<div style="font-size:12.5px;font-weight:800;color:#374151;margin:8px 0 4px;">日本人等の常勤の介護職員の数</div>';
+  h += '<div style="font-size:12.5px;font-weight:800;color:#374151;margin:8px 0 2px;">日本人等の常勤の介護職員の数</div>';
+  h += '<div style="font-size:11px;color:#6b7280;margin:0 0 6px;">当てはまる方がいない欄は <b>0</b> を入力してください。</div>';
   for (var i = 1; i < KG_ITEMS.length; i++) h += num(KG_ITEMS[i][0], KG_ITEMS[i][1], '');
   h += '<div style="font-size:13px;font-weight:800;color:#c2410c;margin:4px 0 2px;">計 <span id="' + _kgId(n, 'TotalView') + '">0</span> 人（自動で計算）</div>';
   h += '<input type="hidden" id="' + _kgId(n, 'Total') + '" value="">';
