@@ -222,7 +222,8 @@ html { scroll-padding-top: 70px; scroll-padding-bottom: 200px; }
 </div>
 
 <script>
-var FORM_VERSION = 'ver.20261130.04'; // 介護だけのリンク：就業場所は大房が案シスで選んで渡す（kgs）だけにし、会社に事業所名を入力させる欄をやめた。見つからないときは担当者への連絡を案内して送信させない
+var FORM_VERSION = 'ver.20261130.05'; // 介護タブ：URLに分野が無いとき、会社に介護の案件が1件でもあれば候補として出す（form_company_fields）。介護と他の分野の両方があるときは「今回、介護の事業所で働く方の申請はありますか？」を聞き、はいのときだけ人数を聞く（kgHas）
+// var FORM_VERSION = 'ver.20261130.04'; // 介護だけのリンク：就業場所は大房が案シスで選んで渡す（kgs）だけにし、会社に事業所名を入力させる欄をやめた。見つからないときは担当者への連絡を案内して送信させない
 // var FORM_VERSION = 'ver.20261130.03'; // 介護だけのリンク：就業場所は kgs=（8桁のid）で受け取り、前回の人数は開いたときに form_kaigo_offices で読む（URLを短く）。前回の人数が入っている事業所は「今日時点の人数を確認しました」のチェックを必須に（kaigoPrevConfirmed）
 // var FORM_VERSION = 'ver.20261130.02'; // 介護 1-2号：①1号の数は「更新は本人を含む／認定・変更は含めない」（URLの app=更新 などで出し分け、無ければ両方を案内）②介護だけのリンク（part=kaigo・kgo=就業場所の一覧と前回の人数）を追加。2弾目以降・催促・人数の更新依頼に使う。会社情報・雇用条件は送らない ③送信日は kaigoHearingDate（直近ヒアリング日）
 // var FORM_VERSION = 'ver.20261130.01'; // 企業フォーム（特定技能1号）：分野が介護のとき、就業場所ごとに「現在受け入れている1号特定技能外国人の数」「日本人等の常勤の介護職員の数（計・内訳4つ）」を聞く（分野参考様式第1-2号用）。URLに kaigo=skip で聞かない。kaigoSsw1〜kaigoStaffMibun・kaigoOfficeKana・kaigoHearingDate／office{n}Kaigo… で送信。②の就業場所（事業所名・住所）を自動で表示し、残り（ふりがな・人数）を【分野別】介護タブで聞く
@@ -3769,7 +3770,7 @@ function _ngLoadField() {
   if (_ngOn() || applicantField || !caseId || !document.getElementById('tkNogyoCard')) { _tkApplyToggles(); return; }
   callRpc('form_company_field', { p_case_id: caseId })
     .then(function(r){ return r.ok ? r.json() : ''; })
-    .then(function(v){ if (typeof v === 'string' && v) { _ngField = v; _kgField = v; } _tkApplyToggles(); })
+    .then(function(v){ if (typeof v === 'string' && v) { _ngField = v; if (!/介護/.test(_kgField || '')) _kgField = v; } _tkApplyToggles(); })
     .catch(function(){ _tkApplyToggles(); });
 }
 var NG_TYPES = [
@@ -3844,6 +3845,23 @@ function _ngCollect(d) {
 var _kgField = applicantField || (formPartKg ? '介護' : '');
 var _kgSkip = (params.get('kaigo') === 'skip');
 function _kgOn() { return type === 'company' && !_kgSkip && /介護/.test(_kgField || ''); }
+// ver.20261130.05: URLに分野が無く、会社に介護と他の分野の案件があるとき＝介護タブを「候補」として出し、今回介護の就業場所があるかを聞く
+var _kgMaybe = false;
+function _kgActive() { return _kgOn() && (!_kgMaybe || val('f-kgHas') === 'はい'); }
+function _kgLoadFields() {
+  if (type !== 'company' || applicantField || formPartKg || !caseId || !document.getElementById('tkKaigoCard')) return;
+  callRpc('form_company_fields', { p_case_id: caseId })
+    .then(function(r){ return r.ok ? r.json() : []; })
+    .then(function(a){
+      a = Array.isArray(a) ? a : [];
+      var kg = a.filter(function(f){ return /介護/.test(f || ''); }).length;
+      if (!kg) return;
+      _kgField = '介護';
+      _kgMaybe = kg < a.length;   // 介護以外の分野もある
+      try { _tkApplyToggles(); _updateReqRemain(); } catch(e) {}
+    })
+    .catch(function(e){ console.error('company fields load error (ignored):', e); });
+}
 var KG_ITEMS = [
   ['Ssw1',  '現在受け入れている1号特定技能外国人の数', ''],
   ['Jp',    'うち日本人', ''],
@@ -3874,6 +3892,9 @@ function _kgCardHtml() {
     '<div style="font-size:11.5px;color:#9a3412;background:#fff7ed;border:1px solid #fed7aa;border-radius:8px;padding:8px 10px;margin-bottom:10px;line-height:1.6;">🧓 介護分野の「事業所の概要書（分野参考様式第1-2号）」に書く内容です。<br>' +
     (formPartKg ? '下の就業場所ごとに、事業所名のふりがなと人数を入力してください。<br>' : '就業場所（事業所名・住所）は「② 雇用条件」の<b>就業場所</b>に入力した内容を表示しています。就業場所ごとに人数を入力してください。<br>') +
     '<span style="color:#6b7280;">常勤の介護職員＝介護等を主たる業務とする常勤職員です。事務職員・就労支援の職員・看護師・准看護師は含めません（医療機関の看護補助者は含めます）。</span></div>' +
+    '<div id="kgHasWrap" style="display:none;"><div class="field"><label>今回の依頼に、介護の事業所で働く方の申請はありますか？<span class="req">*</span></label>' +
+      '<div style="font-size:11px;color:#6b7280;margin:-2px 0 4px;">介護の申請があるときだけ、下の就業場所ごとの人数を入力してください。</div>' +
+      '<select id="f-kgHas" onchange="_kgApply();try{_updateReqRemain();}catch(e){}" style="width:100%;padding:11px 12px;border:1.5px solid #e5e7eb;border-radius:10px;font-size:16px;background:#fff;"><option value="">---</option><option value="はい">はい（介護の事業所がある）</option><option value="いいえ">いいえ（今回は介護の申請はない）</option></select></div></div>' +
     '<div id="kgOfficeList"></div></div>';
 }
 // いま入力されている就業場所（1か所目＝''、2か所目以降＝行の data-n）を画面の順に
@@ -3972,6 +3993,8 @@ function _kgApply() {
   var on = _kgOn(), card = document.getElementById('tkKaigoCard');
   if (!card) return;
   card.style.display = on ? '' : 'none';
+  var hw = document.getElementById('kgHasWrap'); if (hw) hw.style.display = (on && _kgMaybe) ? '' : 'none';
+  var ol = document.getElementById('kgOfficeList'); if (ol) ol.style.display = (!_kgMaybe || val('f-kgHas') === 'はい') ? '' : 'none';
   if (on) _kgRender();
   var tb = document.querySelector('.tk-tab[data-tab="5"]'); if (tb) tb.style.display = on ? '' : 'none';
   document.querySelectorAll('.tk-next-5').forEach(function(b){ b.style.display = on ? '' : 'none'; });
@@ -4012,7 +4035,8 @@ function _kgApplyPartOnly() {
   }
 }
 function _kgCollect(d) {
-  if (!_kgOn() || !document.getElementById('kgOfficeList')) return;
+  if (_kgOn() && _kgMaybe) d.kgHas = val('f-kgHas');
+  if (!_kgActive() || !document.getElementById('kgOfficeList')) return;
   _kgRender();
   Object.keys(KG_KEYS).forEach(function(k){ d['k' + KG_KEYS[k].slice(1)] = val(_kgId('', k)); });
   d.kaigoHearingDate = (function(){ var t = new Date(); return t.getFullYear() + '-' + ('0' + (t.getMonth() + 1)).slice(-2) + '-' + ('0' + t.getDate()).slice(-2); })();
@@ -4425,7 +4449,7 @@ function _collectOfficeRows(d) {
     if (!g('Name') && !g('Address') && !g('NameEn') && !g('Tel')) return;
     d['office' + k + 'Name'] = g('Name'); d['office' + k + 'NameEn'] = g('NameEn');
     d['office' + k + 'Address'] = g('Address'); d['office' + k + 'Tel'] = g('Tel');
-    if (_kgOn()) { _kgSum(n); Object.keys(KG_KEYS).forEach(function(x){ d['office' + k + KG_KEYS[x]] = val(_kgId(n, x)); }); }   // ver.20261130.01
+    if (_kgActive()) { _kgSum(n); Object.keys(KG_KEYS).forEach(function(x){ d['office' + k + KG_KEYS[x]] = val(_kgId(n, x)); }); }   // ver.20261130.01
     k++;
   });
 }
@@ -8550,7 +8574,7 @@ function confirmName(isMatch){
     document.getElementById('nameConfirmName').innerHTML = _escName;
   }
   document.getElementById('formBody').innerHTML = buildForm(type);
-  try { if (document.getElementById('officersWrap')) { _tkSetDefaults(); _ssInit(); _tkLoadAcceptExp(); _tkLoadSupportMode(); _ngLoadField(); _tkBuildTabs(); _tkApplyToggles(); try { tkSameContact(fieldsFilter ? 'diff' : 'same'); } catch(_se) {} } } catch(e) { console.error('tk init error:', e); }   // ver.20261019.01 ④   // ver.20261009.02 / .03 タブ
+  try { if (document.getElementById('officersWrap')) { _tkSetDefaults(); _ssInit(); _tkLoadAcceptExp(); _tkLoadSupportMode(); _ngLoadField(); _kgLoadFields(); _tkBuildTabs(); _tkApplyToggles(); try { tkSameContact(fieldsFilter ? 'diff' : 'same'); } catch(_se) {} } } catch(e) { console.error('tk init error:', e); }   // ver.20261019.01 ④   // ver.20261009.02 / .03 タブ
   if (fieldsFilter && fieldsFilter.length && type === 'company') {
     applyFieldsFilter(fieldsFilter);
   }
