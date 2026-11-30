@@ -222,7 +222,8 @@ html { scroll-padding-top: 70px; scroll-padding-bottom: 200px; }
 </div>
 
 <script>
-var FORM_VERSION = 'ver.20261130.07'; // 介護タブの案内：常勤の意味（パート・短時間は含めない）、技能実習生・EPA候補者・留学生・特定技能は日本人等に入れない、数えるのはこの事業所だけ（運用要領に合わせる）。いない欄は0を入力
+var FORM_VERSION = 'ver.20261201.01'; // 農業 11-1号（誓約事項３・雇用経験）を【分野別】農業タブへ（所属機関ごと）。前に聞いた会社は前回の回答を入れて確認だけ・URLの nogyo=skip で聞かない・農業だけのリンク（part=nogyo）・直近ヒアリング日（nogyoHearingDate）・過去5年以内／6か月以上のチェック
+// var FORM_VERSION = 'ver.20261130.07'; // 介護タブの案内：常勤の意味（パート・短時間は含めない）、技能実習生・EPA候補者・留学生・特定技能は日本人等に入れない、数えるのはこの事業所だけ（運用要領に合わせる）。いない欄は0を入力
 // var FORM_VERSION = 'ver.20261130.06'; // 介護タブを付けるかは大房（案シス）の判断：URLの field=介護 か、会社の案件が介護だけのときだけ出す。介護と他の分野が混ざる会社に「今回介護はありますか？」と聞くのはやめた
 // var FORM_VERSION = 'ver.20261130.05'; // 介護タブ：URLに分野が無いとき、会社に介護の案件が1件でもあれば候補として出す（form_company_fields）。介護と他の分野の両方があるときは「今回、介護の事業所で働く方の申請はありますか？」を聞き、はいのときだけ人数を聞く（kgHas）
 // var FORM_VERSION = 'ver.20261130.04'; // 介護だけのリンク：就業場所は大房が案シスで選んで渡す（kgs）だけにし、会社に事業所名を入力させる欄をやめた。見つからないときは担当者への連絡を案内して送信させない
@@ -333,6 +334,9 @@ var formPart = (params.get('part') === '1' || formPartSS) ? 1 : 0;
 //   kgs＝就業場所の id（form_kaigo_offices が返す事業所名の md5 先頭8桁、カンマ区切り）。前回の人数・ヒアリング日はフォームを開いたときに案シスから読む（URLを短く）
 //   kgo＝（予備）就業場所の一覧を直接渡す JSON [{n:事業所名, a:住所, kana, s, j, e, k, m, d}]
 var formPartKg = (params.get('part') === 'kaigo' && type === 'company') ? 1 : 0;
+// ver.20261201.01: 農業の誓約書（11-1号）誓約事項３だけを聞くリンク（part=nogyo）。所属機関ごとに1回聞けばよいので、2弾目以降・催促・聞き直しに使う。
+//   前回の回答は form_company_nogyo（companies.nogyo_exp_*）から読んで入れておく。送るのは 11-1号の欄と直近ヒアリング日だけ（会社情報・雇用条件は送らない）。
+var formPartNg = (params.get('part') === 'nogyo' && (type === 'company' || type === 'company_tokutei2')) ? 1 : 0;
 var _kgAppType = params.get('app') || '';   // 申請の種類（更新／認定／変更）。更新は本人も1号の数に含める
 // ver.20261014.07: part=12 →「① 企業情報」＋「② 雇用条件」の確認用リンク（通常のフォームに、案シスの会社情報を入れて開く）
 var formPartAll = (params.get('part') === '12' || params.get('part') === '123') ? 1 : 0;   // ver.20261015.03: part=123 は①②③すべて
@@ -343,7 +347,7 @@ var formPart3 = (params.get('part') === '3' && type === 'company_tokutei2') ? 1 
 var formNo3 = (params.get('part') === '12' && type === 'company_tokutei2') ? 1 : 0;
 var FORM_PART3_NAME = '2号に関するヒアリング';
 // 確認用リンクで出すタブ（0:① 1:② 2:③）
-function _tkTabOk(i) { if (formPartKg) return i === 5; if (formPartSS) return i === 3 || i === 4; if (formPart) return i === 0; if (formPart3) return i === 2; if (formNo3) return i !== 2; return true; }
+function _tkTabOk(i) { if (formPartKg || formPartNg) return i === 5; if (formPartSS) return i === 3 || i === 4; if (formPart) return i === 0; if (formPart3) return i === 2; if (formNo3) return i !== 2; return true; }
 // ver.20260812: 介護分野判定（URLパラメータ ?field=介護 で指定）
 var applicantField = params.get('field') || '';
 // ver.20260910: 推薦票の大房対応（suisen=self）のときだけ、ベトナム技能実習生の追加情報を表示（大房が推薦票を用意するため申請人に本国情報を聞く。旧仕様は企業対応で出しており逆だった）
@@ -3766,13 +3770,39 @@ function _ssValidate() {
 //   「過去５年以内に同一の労働者を６か月以上継続して雇用した経験又はこれに準ずる経験」を企業ヒアリングで聞く。
 //   分野が農業のときだけ表示（URLの field、なければ案シスの案件の分野を form_company_field で取得）。
 //   回答は案シスの取込で companies.nogyo_exp_* に入り、Saysay の 11-1号に自動で入る。
-var _ngField = applicantField;
+var _ngField = applicantField || (formPartNg ? '農業' : '');
+// ver.20261201.01: 所属機関ごとに1回。案シスで「聞かない」を選んだら URL に nogyo=skip（タブごと出さない＝前回の回答を使う）
+var _ngSkip = (params.get('nogyo') === 'skip') && !formPartNg;
 function _ngOn() { return /農業/.test(_ngField || ''); }
+function _ngShow() { return _ngOn() && !_ngSkip && !!document.getElementById('tkNogyoCard'); }
+// 前回の回答（companies.nogyo_exp_*）。あれば入れておき、会社には「確認しました」にチェックしてもらう
+var _ngPrev = null, _ngPrevTried = false;
+function _ngYmd(d) { return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
+function _ngLoadPrev() {
+  if (_ngPrevTried || !caseId || !document.getElementById('tkNogyoCard')) return;
+  _ngPrevTried = true;
+  callRpc('form_company_nogyo', { p_case_id: caseId })
+    .then(function(r){ return r.ok ? r.json() : null; })
+    .then(function(v){
+      if (!v || typeof v !== 'object' || !v.type) return;
+      _ngPrev = v;
+      if (!val('f-nogyoExpType')) {   // 途中保存・送信済みの回答が入っているときはそちらを優先
+        var setv = function(id, x){ var e = document.getElementById(id); if (e) e.value = x || ''; };
+        setv('f-nogyoExpType', v.type); setv('f-nogyoExpName', v.name); setv('f-nogyoExpOrg', v.org);
+        setv('f-nogyoExpFrom', /^\d{4}-\d{2}-\d{2}$/.test(v.from || '') ? v.from : '');
+        var now = (v.to === '現在'), nb = document.getElementById('f-nogyoExpNow'); if (nb) nb.checked = now;
+        setv('f-nogyoExpTo', (!now && /^\d{4}-\d{2}-\d{2}$/.test(v.to || '')) ? v.to : '');
+      }
+      try { _tkApplyToggles(); _updateReqRemain(); } catch(e) {}
+    })
+    .catch(function(e){ console.error('nogyo prev load error (ignored):', e); });
+}
 function _ngLoadField() {
-  if (_ngOn() || applicantField || !caseId || !document.getElementById('tkNogyoCard')) { _tkApplyToggles(); return; }
+  if (_ngOn()) { if (!_ngSkip) _ngLoadPrev(); _tkApplyToggles(); return; }
+  if (applicantField || !caseId || !document.getElementById('tkNogyoCard')) { _tkApplyToggles(); return; }
   callRpc('form_company_field', { p_case_id: caseId })
     .then(function(r){ return r.ok ? r.json() : ''; })
-    .then(function(v){ if (typeof v === 'string' && v) { _ngField = v; if (!/介護/.test(_kgField || '')) _kgField = v; } _tkApplyToggles(); })
+    .then(function(v){ if (typeof v === 'string' && v) { _ngField = v; if (!/介護/.test(_kgField || '')) _kgField = v; if (_ngOn() && !_ngSkip) _ngLoadPrev(); } _tkApplyToggles(); })
     .catch(function(){ _tkApplyToggles(); });
 }
 var NG_TYPES = [
@@ -3782,7 +3812,9 @@ var NG_TYPES = [
 ];
 function _ngCardHtml() {
   var inp = 'width:100%;padding:13px 14px;border:1.5px solid #e5e7eb;border-radius:10px;font-size:16px;outline:none;background:#fff;box-sizing:border-box;font-family:inherit;';
-  var h = '<div class="card" id="tkNogyoCard" style="display:none;"><div class="section-title">農業分野の誓約書（11-1号）</div>';
+  var h = '<div class="card tk-kg-card" id="tkNogyoCard" style="display:none;"><div class="section-title">農業分野の誓約書（11-1号）</div>';   // ver.20261201.01: 【分野別】タブへ
+  h += '<div id="ngPrevWrap" style="display:none;font-size:12px;color:#1e3a8a;background:#eff6ff;border:1px solid #bfdbfe;border-radius:8px;padding:8px 10px;margin-bottom:10px;line-height:1.6;"><div id="ngPrevNote"></div>' +
+       '<label style="display:flex;align-items:center;gap:8px;margin-top:6px;font-weight:700;cursor:pointer;"><input type="checkbox" id="f-nogyoOk" onchange="try{_updateReqRemain();}catch(e){}" style="width:18px;height:18px;"> 内容を確認しました（変わったところは直しました）</label></div>';
   h += '<div style="font-size:11.5px;color:#166534;background:#f0fdf4;border:1px solid #bbf7d0;border-radius:8px;padding:8px 10px;margin-bottom:10px;line-height:1.6;">🌾 農業分野の誓約書（分野参考様式第11-1号）に書く内容です。<br>誓約書では「<b>過去5年以内</b>に、同じ人を<b>6か月以上続けて</b>雇った経験（またはこれに準ずる経験）」があることを書きます。当てはまるものを1つ選んでください。</div>';
   h += '<div class="field"><label>当てはまるもの<span class="req">*</span></label><select id="f-nogyoExpType" onchange="_tkApplyToggles()" style="' + inp + '"><option value="">---</option>';
   NG_TYPES.forEach(function(t){ h += '<option value="' + t[0] + '">' + t[1] + '</option>'; });
@@ -3795,12 +3827,16 @@ function _ngCardHtml() {
   h += '<label style="display:flex;align-items:center;gap:8px;font-size:13px;color:#374151;margin:-4px 0 12px;cursor:pointer;"><input type="checkbox" id="f-nogyoExpNow" onchange="_tkApplyToggles()" style="width:18px;height:18px;"> 今も続いている（終了日なし）</label>';
   h += '</div>';
   h += '<div id="ngOrgWrap" style="display:none;"><div class="field"><label>労務管理をした機関名（会社名など）<span class="req">*</span></label><input type="text" id="f-nogyoExpOrg" placeholder="例: 株式会社〇〇農園" style="' + inp + '"></div></div>';
-  h += '<div id="ngTermNote" style="display:none;font-size:11px;color:#6b7280;line-height:1.6;">※ 期間は、過去5年以内で6か月以上続いた期間を書いてください。</div>';
+  h += '<div id="ngTermNote" style="display:none;font-size:11px;color:#6b7280;line-height:1.6;">※ 期間は、過去5年以内で6か月以上続いた期間を書いてください。<br>※ 会社（所属機関）ごとに1回お聞きする内容です。2人目以降の申請では、前回の回答を確認していただくだけで大丈夫です。</div>';
   h += '</div>';
   return h;
 }
 function _ngApply(sh) {
-  sh('tkNogyoCard', _ngOn());
+  sh('tkNogyoCard', _ngShow());
+  sh('ngPrevWrap', _ngShow() && !!_ngPrev);
+  (function(){ var e = document.getElementById('ngPrevNote'); if (!e || !_ngPrev) return;
+    var d = String(_ngPrev.hearing_date || '').replace(/-/g, '/');
+    e.innerHTML = '📝 前にお聞きした内容' + (d ? '（' + d + '）' : '') + 'を入れています。変わっていなければそのまま、変わっていれば直してください。'; })();
   var t = val('f-nogyoExpType');
   sh('ngNameWrap', t === '①イ' || t === '②');
   sh('ngTermWrap', !!t); sh('ngTermNote', !!t);
@@ -3816,6 +3852,8 @@ function _ngApply(sh) {
 function _ngValidate() {
   var c = document.getElementById('tkNogyoCard'); if (!c || c.style.display === 'none') return null;
   var t = val('f-nogyoExpType');
+  var ok = document.getElementById('f-nogyoOk');
+  if (_ngPrev && ok && !ok.checked) { try { ok.scrollIntoView({behavior:'smooth', block:'center'}); } catch(e) {} return '農業の誓約書（11-1号）の前回の内容を確認して、「内容を確認しました」にチェックしてください。'; }
   if (!t) return '「農業分野の誓約書（11-1号）」の当てはまるものを選んでください。';
   if ((t === '①イ' || t === '②') && !val('f-nogyoExpName')) return t === '②' ? '「労務管理の経験がある人の氏名」を入力してください。' : '「業務を執行する役員の氏名」を入力してください。';
   if (!val('f-nogyoExpFrom')) return '農業の誓約書の「開始」の日付を入力してください。';
@@ -3823,11 +3861,19 @@ function _ngValidate() {
   if (!now && !val('f-nogyoExpTo')) return '農業の誓約書の「終了」の日付を入力するか、「今も続いている」にチェックしてください。';
   if (!now && val('f-nogyoExpTo') < val('f-nogyoExpFrom')) return '農業の誓約書の「終了」の日付が「開始」より前になっています。';
   if (t === '②' && !val('f-nogyoExpOrg')) return '「労務管理をした機関名」を入力してください。';
+  // ver.20261201.01: 誓約書は「過去5年以内」に「6か月以上続けて」。終わった日が5年より前、①で6か月に満たないときは止める
+  var td = new Date(), lim = new Date(td.getFullYear() - 5, td.getMonth(), td.getDate());
+  var to = now ? _ngYmd(td) : val('f-nogyoExpTo');
+  if (to < _ngYmd(lim)) return '農業の誓約書は「過去5年以内」の経験を書きます。終了の日付が5年より前（' + _ngYmd(lim).replace(/-/g, '/') + 'より前）になっています。';
+  if (t !== '②') {
+    var f = val('f-nogyoExpFrom').split('-'), six = new Date(+f[0], +f[1] - 1 + 6, +f[2]);
+    if (to < _ngYmd(six)) return '農業の誓約書の①は「6か月以上続けて」雇った経験です。開始から終了までが6か月に足りません。';
+  }
   return null;
 }
 function _ngCollect(d) {
   var c = document.getElementById('tkNogyoCard');
-  if (!c || !_ngOn()) return;
+  if (!c || !_ngShow()) return;
   var t = val('f-nogyoExpType');
   var now = !!((document.getElementById('f-nogyoExpNow') || {}).checked);
   d.nogyoExpType = t;
@@ -3835,6 +3881,29 @@ function _ngCollect(d) {
   d.nogyoExpTo = now ? '現在' : val('f-nogyoExpTo');
   d.nogyoExpName = (t === '①イ' || t === '②') ? val('f-nogyoExpName') : '';
   d.nogyoExpOrg = (t === '②') ? val('f-nogyoExpOrg') : '';
+  d.nogyoHearingDate = _ngYmd(new Date());   // ver.20261201.01: 直近ヒアリング日（送った日）→ companies.nogyo_hearing_date
+  if (_ngPrev) d.nogyoPrevConfirmed = '確認済み';
+}
+// ver.20261201.01: 農業だけのリンク（part=nogyo）：11-1号の欄と直近ヒアリング日だけを送る（会社情報・雇用条件は送らない＝案シスを上書きしない）
+function _ngCollectOnly() {
+  var d = { formPart: '農業 誓約書（11-1号）' };
+  _ngCollect(d);
+  return d;
+}
+function _ngApplyPartOnly() {
+  if (!formPartNg) return;
+  var bar = document.getElementById('tkTabBar'); if (bar) bar.style.display = 'none';
+  document.querySelectorAll('.tk-pane').forEach(function(pn){ if (+pn.getAttribute('data-tab') !== 5) { pn.setAttribute('data-part-off', '1'); pn.style.display = 'none'; } });
+  var p5 = document.querySelector('.tk-pane[data-tab="5"]');
+  if (p5) [].slice.call(p5.children).forEach(function(c){ if (c.tagName === 'BUTTON' || c.id === 'tkKaigoCard') c.remove(); });
+  var dr = document.getElementById('btn-draft'); if (dr) dr.style.display = 'none';
+  _tkShowTab(5, false);
+  var el = document.getElementById('infoBox');
+  if (el) {
+    var nm = String(caseName || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+    el.style.background = '#f0fdf4'; el.style.borderColor = '#bbf7d0'; el.style.color = '#166534';
+    el.innerHTML = (nm ? '<span class="case-name">' + nm + '</span>' : '') + '🌾 <b>農業分野の誓約書（11-1号）のご確認</b>：労働者を雇った経験をご入力（前回の内容が入っているときは、変わったところだけ直して）、送信してください。';
+  }
 }
 
 // ===== ver.20261130.01: 介護分野 事業所の概要書（分野参考様式第1-2号）=====
@@ -3846,7 +3915,7 @@ function _ngCollect(d) {
 //             2か所目以降は office{n}KaigoSsw1 … office{n}KaigoStaffMibun
 var _kgField = applicantField || (formPartKg ? '介護' : '');
 var _kgSkip = (params.get('kaigo') === 'skip');
-function _kgOn() { return type === 'company' && !_kgSkip && /介護/.test(_kgField || ''); }
+function _kgOn() { return type === 'company' && !_kgSkip && !formPartNg && /介護/.test(_kgField || ''); }
 // ver.20261130.05→.06: 介護と他の分野が混ざる会社で「今回介護はありますか？」を会社に聞く形はやめた（_kgMaybe は常に false。聞く欄 kgHasWrap は出さない）
 var _kgMaybe = false;
 function _kgActive() { return _kgOn() && (!_kgMaybe || val('f-kgHas') === 'はい'); }
@@ -3998,12 +4067,20 @@ function _kgSum(n) {
 }
 // 分野が介護のときだけ【分野別】タブを出す（タブ・進むボタンもあわせて切り替え）
 function _kgApply() {
-  var on = _kgOn(), card = document.getElementById('tkKaigoCard');
-  if (!card) return;
-  card.style.display = on ? '' : 'none';
-  var hw = document.getElementById('kgHasWrap'); if (hw) hw.style.display = (on && _kgMaybe) ? '' : 'none';
-  var ol = document.getElementById('kgOfficeList'); if (ol) ol.style.display = (!_kgMaybe || val('f-kgHas') === 'はい') ? '' : 'none';
-  if (on) _kgRender();
+  var kon = _kgOn(), card = document.getElementById('tkKaigoCard');
+  if (card) {
+    card.style.display = kon ? '' : 'none';
+    var hw = document.getElementById('kgHasWrap'); if (hw) hw.style.display = (kon && _kgMaybe) ? '' : 'none';
+    var ol = document.getElementById('kgOfficeList'); if (ol) ol.style.display = (!_kgMaybe || val('f-kgHas') === 'はい') ? '' : 'none';
+    if (kon) _kgRender();
+  }
+  // ver.20261201.01: 【分野別】タブは介護（就業場所ごと）と農業（所属機関ごと）の両方で使う
+  var ngon = (typeof _ngShow === 'function') && _ngShow();
+  var on = (kon && !!card) || ngon;
+  if (!card && !document.getElementById('tkNogyoCard')) return;
+  var lbl = '【分野別】' + [(kon && card) ? '介護' : '', ngon ? '農業' : ''].filter(Boolean).join('・');
+  var tb0 = document.querySelector('.tk-tab[data-tab="5"]'); if (tb0 && on && tb0.firstChild && tb0.firstChild.nodeType === 3) tb0.firstChild.nodeValue = lbl;
+  document.querySelectorAll('.tk-next-5').forEach(function(b){ if (on) b.textContent = lbl + ' へ進む →'; });
   var tb = document.querySelector('.tk-tab[data-tab="5"]'); if (tb) tb.style.display = on ? '' : 'none';
   document.querySelectorAll('.tk-next-5').forEach(function(b){ b.style.display = on ? '' : 'none'; });
   document.querySelectorAll('.tk-next-skip5').forEach(function(b){ var hid3 = false; try { hid3 = (b.classList.contains('tk-next-3') && _tkSsHidden()) || (b.classList.contains('tk-next-4') && !_ssOn()); } catch(e) {} b.style.display = (on || hid3) ? 'none' : ''; });
@@ -4162,6 +4239,7 @@ function _tkBuildTabs() {
   _tkTabsOn = true;
   _tkShowTab(0, false);
   if (formPartKg) { _kgApplyPartOnly(); return; }   // ver.20261130.01: 介護だけのリンク
+  if (formPartNg) { _ngApplyPartOnly(); return; }   // ver.20261201.01: 農業だけのリンク
   if (formPart) _tkApplyPart();
   else if (formPart3 || formNo3) _tkApplyPartTabs();   // ver.20261015.03
 }
@@ -6910,6 +6988,7 @@ function val(id) { var el=document.getElementById(id); return el ? el.value.trim
 function collectData() {
   var t = type;
   if (formPartKg) return _kgCollectOnly();   // ver.20261130.01: 介護だけのリンク
+  if (formPartNg) return _ngCollectOnly();   // ver.20261201.01: 農業だけのリンク
   // ver.20260822: 家族滞在フォーム
   if ((t||'').indexOf('kazoku_') === 0) {
     var d = {};
@@ -7831,6 +7910,7 @@ function validate() {
   return _validateInner();
 }
 function _validateInner() {
+  if (formPartNg) return _ngValidate();   // ver.20261201.01: 農業だけのリンク：11-1号の欄だけ見る
   if (formPartKg) {   // ver.20261130.01: 介護だけのリンク：【分野別】介護タブの欄だけ見る
     if (!_kgOffices().length) return '就業場所が見つかりませんでした。このリンクを送った担当者までご連絡ください。';
     var _kgOks = document.querySelectorAll('#kgOfficeList input.kg-ok');
@@ -8687,6 +8767,9 @@ function confirmName(isMatch){
           })
           .catch(function(e){ console.error('kaigo offices load error (ignored):', e); _kgLoading = false; try { _kgRender(); } catch(_r) {} });
       }
+    } else if (formPartNg) {
+      // ver.20261201.01: 農業だけのリンク：前の回答（会社フォーム全体）は読まない。前回の 11-1号は form_company_nogyo から入れる（_ngLoadField）
+      _draftResponseId = '';
     } else if (type === 'support_org') {
       callRpc('form_prefill_support_org', { p_org_id: caseId })
         .then(function(r){ return r.ok ? r.json() : null; })
@@ -9101,7 +9184,7 @@ function prefillForm(resp) {
 // ver.20261121.01: 雇用条件を入力すると、その場で雇用条件書の形で見せる（パソコンは右に常に表示／スマホは「雇用条件書で見る」で下から開く）。送信する前にも雇用条件書を出して確認してもらう
 (function(){
   if (typeof _isCompanyForm === 'undefined' || !_isCompanyForm) return;
-  if ((typeof formPart !== 'undefined' && formPart) || (typeof formPart3 !== 'undefined' && formPart3) || (typeof formPartKg !== 'undefined' && formPartKg)) return;   // 企業情報だけ・③だけ・介護だけのリンクでは出さない
+  if ((typeof formPart !== 'undefined' && formPart) || (typeof formPart3 !== 'undefined' && formPart3) || (typeof formPartKg !== 'undefined' && formPartKg) || (typeof formPartNg !== 'undefined' && formPartNg)) return;   // 企業情報だけ・③だけ・介護だけ・農業だけのリンクでは出さない
   window._p16Active = function(){ return !!document.getElementById('f-salaryMonthly'); };
   var $ = function(id){ return document.getElementById(id); };
   var v = function(id){ var e = $(id); return e ? String(e.value || '').trim() : ''; };
