@@ -222,7 +222,8 @@ html { scroll-padding-top: 70px; scroll-padding-bottom: 200px; }
 </div>
 
 <script>
-var FORM_VERSION = 'ver.20261130.02'; // 介護 1-2号：①1号の数は「更新は本人を含む／認定・変更は含めない」（URLの app=更新 などで出し分け、無ければ両方を案内）②介護だけのリンク（part=kaigo・kgo=就業場所の一覧と前回の人数）を追加。2弾目以降・催促・人数の更新依頼に使う。会社情報・雇用条件は送らない ③送信日は kaigoHearingDate（直近ヒアリング日）
+var FORM_VERSION = 'ver.20261130.03'; // 介護だけのリンク：就業場所は kgs=（8桁のid）で受け取り、前回の人数は開いたときに form_kaigo_offices で読む（URLを短く）。前回の人数が入っている事業所は「今日時点の人数を確認しました」のチェックを必須に（kaigoPrevConfirmed）
+// var FORM_VERSION = 'ver.20261130.02'; // 介護 1-2号：①1号の数は「更新は本人を含む／認定・変更は含めない」（URLの app=更新 などで出し分け、無ければ両方を案内）②介護だけのリンク（part=kaigo・kgo=就業場所の一覧と前回の人数）を追加。2弾目以降・催促・人数の更新依頼に使う。会社情報・雇用条件は送らない ③送信日は kaigoHearingDate（直近ヒアリング日）
 // var FORM_VERSION = 'ver.20261130.01'; // 企業フォーム（特定技能1号）：分野が介護のとき、就業場所ごとに「現在受け入れている1号特定技能外国人の数」「日本人等の常勤の介護職員の数（計・内訳4つ）」を聞く（分野参考様式第1-2号用）。URLに kaigo=skip で聞かない。kaigoSsw1〜kaigoStaffMibun・kaigoOfficeKana・kaigoHearingDate／office{n}Kaigo… で送信。②の就業場所（事業所名・住所）を自動で表示し、残り（ふりがな・人数）を【分野別】介護タブで聞く
 // var FORM_VERSION = 'ver.20261126.03'; // 2025年1月1日の質問に「申請で必要となることがあるので、お聞きしています。」を添えた ／ ver.20261126.02: 特定技能（1号・2号）の変更・更新に「2025年1月1日に日本に住んでいたか」＋都道府県・市区町村のプルダウン（はい／いいえだけ必須）を追加 ／ ver.20261126.01: 雇用条件書の確認画面：「更新の判断基準」は「更新する場合があり得る」のときだけ出す（自動的に更新する／更新しないで「未入力」が出て送信できなかった不具合）。チェックした判断基準が確認画面に出ない不具合も修正
 // var FORM_VERSION = 'ver.20261125.03'; // 下の「あと○項目」の案内を1行に短く（スマホで入力する場所を広く。長い説明は長押し/マウスを乗せると出る）
@@ -325,7 +326,8 @@ var fieldsFilter = params.get('fields') ? params.get('fields').split(',').map(fu
 var formPartSS = (params.get('part') === 'ss' && type === 'company') ? 1 : 0;   // ver.20261106.06: 自社支援だけ
 var formPart = (params.get('part') === '1' || formPartSS) ? 1 : 0;
 // ver.20261130.01: 介護の事業所の概要（1-2号）だけを聞くリンク（part=kaigo）。2弾目以降・催促・人数の更新依頼に使う。
-//   kgo＝就業場所の一覧（案シスで選んだもの。JSON [{n:事業所名, a:住所, kana, s, j, e, k, m, d}]、s〜m・d は前回の人数とヒアリング日）
+//   kgs＝就業場所の id（form_kaigo_offices が返す事業所名の md5 先頭8桁、カンマ区切り）。前回の人数・ヒアリング日はフォームを開いたときに案シスから読む（URLを短く）
+//   kgo＝（予備）就業場所の一覧を直接渡す JSON [{n:事業所名, a:住所, kana, s, j, e, k, m, d}]
 var formPartKg = (params.get('part') === 'kaigo' && type === 'company') ? 1 : 0;
 var _kgAppType = params.get('app') || '';   // 申請の種類（更新／認定／変更）。更新は本人も1号の数に含める
 // ver.20261014.07: part=12 →「① 企業情報」＋「② 雇用条件」の確認用リンク（通常のフォームに、案シスの会社情報を入れて開く）
@@ -3918,7 +3920,14 @@ function _kgRender() {
       if (src) Object.keys(KG_KEYS).forEach(function(k){ var v = src[pre + KG_KEYS[k].slice(5)], e = blk.querySelector('#' + _kgId(o.n, k)); if (e && v != null && v !== '') e.value = v; });
       if (o.prev) {   // 介護だけのリンク：前回の人数を入れておく（変わったところだけ直してもらう）
         var pv = { Kana: o.prev.kana, Ssw1: o.prev.s, Jp: o.prev.j, Epa: o.prev.e, Kaigo: o.prev.k, Mibun: o.prev.m };
-        Object.keys(pv).forEach(function(k){ var e = blk.querySelector('#' + _kgId(o.n, k)); if (e && pv[k] != null && pv[k] !== '' && !e.value) e.value = pv[k]; });
+        var _hasPv = false;
+        Object.keys(pv).forEach(function(k){ var e = blk.querySelector('#' + _kgId(o.n, k)); if (e && pv[k] != null && pv[k] !== '' && !e.value) { e.value = pv[k]; _hasPv = true; } });
+        if (_hasPv) {   // ver.20261130.03: 前回の人数のまま送られないよう、事業所ごとに「今の人数を確認した」チェックを必須に
+          var ck = document.createElement('label');
+          ck.style.cssText = 'display:flex;align-items:flex-start;gap:8px;font-size:13px;font-weight:700;color:#9a3412;background:#fff7ed;border:1.5px solid #fdba74;border-radius:8px;padding:10px;margin-top:8px;cursor:pointer;line-height:1.5;';
+          ck.innerHTML = '<input type="checkbox" class="kg-ok" id="' + _kgId(o.n, 'Ok') + '" style="width:20px;height:20px;flex:none;margin-top:1px;"> 今日時点の人数を確認しました（特に「現在受け入れている1号特定技能外国人の数」）';
+          blk.appendChild(ck);
+        }
       }
     }
     list.appendChild(blk);   // 並び順も ② に合わせる
@@ -3973,6 +3982,7 @@ function _kgCollectOnly() {
     _kgSum(o.n);
     Object.keys(KG_KEYS).forEach(function(k){ d[pre + KG_KEYS[k].slice(5)] = val(_kgId(o.n, k)); });
   });
+  if (document.querySelector('#kgOfficeList input.kg-ok')) d.kaigoPrevConfirmed = '確認済み';   // 前回の人数を見て確認した
   var t = new Date(); d.kaigoHearingDate = t.getFullYear() + '-' + ('0' + (t.getMonth() + 1)).slice(-2) + '-' + ('0' + t.getDate()).slice(-2);
   return d;
 }
@@ -7781,7 +7791,11 @@ function validate() {
 }
 function _validateInner() {
   if (formPartKg) {   // ver.20261130.01: 介護だけのリンク：【分野別】介護タブの欄だけ見る
-    var _kgEls = document.querySelectorAll('#kgOfficeList input:not([type=hidden])');
+    var _kgOks = document.querySelectorAll('#kgOfficeList input.kg-ok');
+    for (var _oi = 0; _oi < _kgOks.length; _oi++) {
+      if (!_kgOks[_oi].checked) { try { _kgOks[_oi].scrollIntoView({behavior:'smooth', block:'center'}); _kgOks[_oi].focus(); } catch(e) {} return '人数を確認して「今日時点の人数を確認しました」にチェックしてください。'; }
+    }
+    var _kgEls = document.querySelectorAll('#kgOfficeList input:not([type=hidden]):not([type=checkbox])');
     for (var _ki = 0; _ki < _kgEls.length; _ki++) {
       var _ke = _kgEls[_ki];
       if (String(_ke.value || '').trim() === '') {
@@ -8616,6 +8630,20 @@ function confirmName(isMatch){
     if (formPartKg) {
       // ver.20261130.01: 介護だけのリンク：前の回答は読まない（会社の回答を上書きしないよう、送信は新しい回答として作る）
       _draftResponseId = '';
+      // ver.20261130.03: URLを短くするため、就業場所は kgs=（事業所名の id 8桁, カンマ区切り）で受け取り、前回の人数とあわせて案シスから読む
+      var _kgs = String(params.get('kgs') || '').split(',').map(function(x){ return x.trim(); }).filter(Boolean);
+      if (_kgs.length) {
+        callRpc('form_kaigo_offices', { p_case_id: caseId })
+          .then(function(r){ return r.ok ? r.json() : []; })
+          .then(function(a){
+            a = Array.isArray(a) ? a : [];
+            var by = {}; a.forEach(function(o){ if (o && o.id) by[o.id] = o; });
+            _kgUrlOffices = _kgs.map(function(id){ return by[id]; }).filter(Boolean).slice(0, 10);
+            var list = document.getElementById('kgOfficeList'); if (list) list.innerHTML = '';
+            try { _kgApply(); _updateReqRemain(); } catch(e) {}
+          })
+          .catch(function(e){ console.error('kaigo offices load error (ignored):', e); });
+      }
     } else if (type === 'support_org') {
       callRpc('form_prefill_support_org', { p_org_id: caseId })
         .then(function(r){ return r.ok ? r.json() : null; })
