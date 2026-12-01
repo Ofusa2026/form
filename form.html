@@ -222,7 +222,8 @@ html { scroll-padding-top: 70px; scroll-padding-bottom: 200px; }
 </div>
 
 <script>
-var FORM_VERSION = 'ver.20261201.09'; // 登録支援機関のヒアリング：支援を行う事業所が複数あれば、「支援体制」「担当者・その他」の上の事業所タブで選んで入力。
+var FORM_VERSION = 'ver.20261201.10'; // 登録支援機関のヒアリング：事業所の支援体制に、項目ごとの「本店と同じ」（チェックを外した項目だけ入力）。
+// var FORM_VERSION = 'ver.20261201.09'; // 登録支援機関のヒアリング：支援を行う事業所が複数あれば、「支援体制」「担当者・その他」の上の事業所タブで選んで入力。
 // var FORM_VERSION = 'ver.20261201.08'; // 技人国・特定活動46号の企業ヒアリング：作成責任者（氏名・役職）をなくし、「代表者」だけにした。
 // var FORM_VERSION = 'ver.20261201.07'; // 技人国・特定活動46号の企業ヒアリング：「労働時間・休日」の欄と、雇用条件書の表示をなくした。
 // var FORM_VERSION = 'ver.20261201.06'; // 技人国・特定活動46号の企業ヒアリング：賃金は「月給」だけに（給与形態・手当・社会保険・支払方法・締め日・支払日を削除）。
@@ -2175,7 +2176,8 @@ function _soOfcContactFormRead(i,o){
   var c=function(k){ var e=document.getElementById('f-so_office'+i+'_'+k); return !!(e&&e.checked); };
   var m=function(tel,mail){ var r={}; if(tel){ r.tel=true; r.telNo=tel; } if(mail){ r.mail=true; r.mailAddr=mail; } return Object.keys(r).length?r:null; };
   var cm=m(v('cmTel'),v('cmMail')), em=m(v('emTel'),v('emMail'));
-  if(cm) o.consultMethods=cm; if(em) o.emergencyContact=em;
+  if(!_soOfcSame(i,'contact')){ if(cm) o.consultMethods=cm; if(em) o.emergencyContact=em; }   // ver.20261201.10: 本店と同じなら送らない
+  if(_soOfcSame(i,'hours')) return o;
   var H={};
   _SO_OFC_HROWS.forEach(function(r){
     var f=v('h_'+r[0]+'_f'), t=v('h_'+r[0]+'_t'), n=c('h_'+r[0]+'_n');
@@ -2200,32 +2202,73 @@ function _soOfcContactFormFill(i,of){
 function _soOfficeSupportHtml(i){
   var id=function(k){ return 'f-so_office'+i+'_'+k; };
   var st=_SO_OFC_INP;
-  var lb=function(t){ return '<div style="font-size:12px;font-weight:700;color:#374151;margin:10px 0 4px;">'+t+'</div>'; };
-  var sec=function(k,t,btn){ return lb(t)+'<div id="so-o'+i+'-'+k+'"></div><button type="button" onclick="_soOfcAddRow('+i+',\''+k+'\')" style="font-size:13px;padding:6px 12px;border:1.5px dashed #6366f1;color:#4338ca;background:#fff;border-radius:8px;cursor:pointer;">＋ '+btn+'を追加</button>'; };
+  var inp=function(k,ph,w,t){ return '<input type="'+(t||'text')+'"'+(t==='num'?' inputmode="numeric"':'')+' id="'+id(k)+'" placeholder="'+ph+'" style="flex:1 1 '+(w||'45%')+';min-width:140px;'+st+'">'; };
+  var roster=function(k,btn){ return '<div id="so-o'+i+'-'+k+'"></div><button type="button" onclick="_soOfcAddRow('+i+',\''+k+'\')" style="font-size:13px;padding:6px 12px;border:1.5px dashed #6366f1;color:#4338ca;background:#fff;border-radius:8px;cursor:pointer;">＋ '+btn+'を追加</button>'; };
+  var hrs='';
+  _SO_OFC_HROWS.forEach(function(r){
+    hrs+='<div style="display:flex;align-items:center;gap:6px;margin-bottom:6px;flex-wrap:wrap;"><span style="width:100px;font-size:13px;color:#374151;">'+r[1]+'</span>'
+      +'<input type="time" id="'+id('h_'+r[0]+'_f')+'" style="flex:1 1 90px;'+st+'"><span style="color:#9ca3af;">〜</span><input type="time" id="'+id('h_'+r[0]+'_t')+'" style="flex:1 1 90px;'+st+'">'
+      +'<label style="font-size:12px;color:#6b7280;display:inline-flex;align-items:center;gap:4px;"><input type="checkbox" id="'+id('h_'+r[0]+'_n')+'">対応なし</label></div>';
+  });
   return '<details id="'+id('sup')+'" style="margin-top:8px;border-top:1px dashed #d1d5db;padding-top:6px;"><summary style="cursor:pointer;font-size:13px;font-weight:700;color:#4338ca;">この事業所の支援体制（本店と違うときだけ入力）</summary>'
-    + '<div style="font-size:12px;color:#6b7280;line-height:1.6;margin:6px 0;">この事業所で支援する外国人の支援計画書（1-17号）に使います。<b>名簿に1人でも入れると、この事業所は支援責任者・支援担当者・通訳者の名簿とも、ここの名簿で作ります。</b>本店と同じなら何も入れなくて大丈夫です（本店の名簿を使います）。</div>'
-    + lb('支援責任者')
-    + '<div style="display:flex;flex-wrap:wrap;gap:6px;">'
-    + '<input type="text" id="'+id('mgrName')+'" placeholder="氏名" style="flex:1 1 45%;min-width:140px;'+st+'">'
-    + '<input type="text" id="'+id('mgrKana')+'" placeholder="ふりがな" style="flex:1 1 45%;min-width:140px;'+st+'">'
-    + '<input type="text" id="'+id('mgrTitle')+'" placeholder="役職" style="flex:1 1 45%;min-width:140px;'+st+'">'
-    + '<input type="text" id="'+id('mgrNameEn')+'" placeholder="🌐 氏名（英語）" style="flex:1 1 45%;min-width:140px;'+st+'">'
-    + '<input type="text" id="'+id('mgrTitleEn')+'" placeholder="🌐 役職（英語）" style="flex:1 1 100%;'+st+'">'
-    + '<input type="text" inputmode="numeric" id="'+id('supporterCount')+'" placeholder="この事業所で支援している外国人数（人）" style="flex:1 1 45%;min-width:140px;'+st+'">'
-    + '<input type="text" inputmode="numeric" id="'+id('supportStaffCount')+'" placeholder="この事業所の支援担当者数（人）" style="flex:1 1 45%;min-width:140px;'+st+'">'
-    + '</div>'
-    + _soOfcContactFormHtml(i)   // ver.20261201.05: この事業所の相談・緊急時の連絡先と対応時間
-    + sec('m','支援責任者名簿','支援責任者')
-    + sec('s','支援担当者名簿','支援担当者')
-    + sec('t','通訳者名簿','通訳者')
+    + '<div class="so-ofc-desc" style="font-size:12px;color:#6b7280;line-height:1.6;margin:6px 0 10px;">この事業所で支援する外国人の支援計画書（1-17号）に使います。本店と同じ項目は「本店と同じ」のままで大丈夫です。</div>'
+    + _soOfcSec(i,'mgr','支援責任者', '<div style="display:flex;flex-wrap:wrap;gap:6px;">'+inp('mgrName','氏名')+inp('mgrKana','ふりがな')+inp('mgrTitle','役職')+inp('mgrNameEn','🌐 氏名（英語）')+inp('mgrTitleEn','🌐 役職（英語）','100%')+'</div>')
+    + _soOfcSec(i,'count','支援している外国人数・支援担当者数', '<div style="display:flex;flex-wrap:wrap;gap:6px;">'+inp('supporterCount','この事業所で支援している外国人数（人）','45%','num')+inp('supportStaffCount','この事業所の支援担当者数（人）','45%','num')+'</div>')
+    + _soOfcSec(i,'contact','相談窓口・緊急時の連絡先', '<div style="display:flex;flex-wrap:wrap;gap:6px;">'+inp('cmTel','相談の電話番号','45%','tel')+inp('cmMail','相談のメールアドレス','45%','email')+inp('emTel','緊急時の電話番号','45%','tel')+inp('emMail','緊急時のメールアドレス','45%','email')+'</div>')
+    + _soOfcSec(i,'hours','対応時間', hrs)
+    + _soOfcSec(i,'m','支援責任者名簿', roster('m','支援責任者'))
+    + _soOfcSec(i,'s','支援担当者名簿', roster('s','支援担当者'))
+    + _soOfcSec(i,'t','通訳者名簿', roster('t','通訳者'))
     + '</details>';
+}
+/* ver.20261201.10: 項目ごとの「本店と同じ」。チェックが入っている項目は入力欄を閉じ、送るときも本店（共通）の内容を使う。
+   名簿は、どれか1つでもこの事業所の名簿にしたときは、「本店と同じ」の名簿に本店の名簿を写して送る
+   （1-17号は、事業所の名簿が1つでもあると3つともその事業所の名簿で作るため）。 */
+var _SO_OFC_SECS=['mgr','count','contact','hours','m','s','t'];
+function _soOfcSec(i,key,title,inner){
+  var sid='f-so_office'+i+'_same_'+key;
+  return '<div class="so-ofc-sec" style="border:1px solid #e5e7eb;border-radius:10px;padding:10px 12px;margin-bottom:8px;background:#fff;">'
+    + '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;"><span style="font-size:14px;font-weight:700;color:#1f2937;">'+title+'</span>'
+    + '<label style="display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:700;color:#4338ca;background:#eef2ff;border:1px solid #c7d2fe;border-radius:99px;padding:5px 12px;cursor:pointer;"><input type="checkbox" id="'+sid+'" checked onchange="_soOfcSameToggle('+i+',\''+key+'\')" style="width:18px;height:18px;">本店と同じ</label></div>'
+    + '<div id="f-so_office'+i+'_samenote_'+key+'" style="font-size:12px;color:#6b7280;margin-top:4px;">本店（共通）と同じ内容で作ります。</div>'
+    + '<div id="f-so_office'+i+'_body_'+key+'" style="display:none;margin-top:8px;">'+inner+'</div>'
+    + '</div>';
+}
+function _soOfcSame(i,key){ var e=document.getElementById('f-so_office'+i+'_same_'+key); return !e || !!e.checked; }
+function _soOfcSameToggle(i,key){
+  var same=_soOfcSame(i,key), b=document.getElementById('f-so_office'+i+'_body_'+key), n=document.getElementById('f-so_office'+i+'_samenote_'+key);
+  if(b) b.style.display=same?'none':''; if(n) n.style.display=same?'':'none';
+  if(!same && (key==='m'||key==='s'||key==='t')){ var c=document.getElementById('so-o'+i+'-'+key); if(c && !c.querySelector('.so-o-row')) _soOfcAddRow(i,key); }   // 名簿はすぐ1人分の欄を出す
+}
+function _soOfcSameSet(i,key,same){ var e=document.getElementById('f-so_office'+i+'_same_'+key); if(e){ e.checked=!!same; _soOfcSameToggle(i,key); } }
+/* 項目に何か入っていれば「本店と同じ」を外す（前回の回答・登録内容を読み込んだとき） */
+function _soOfcSameInit(i){
+  var v=function(k){ var e=document.getElementById('f-so_office'+i+'_'+k); return e ? (e.type==='checkbox' ? e.checked : String(e.value||'').trim()!=='') : false; };
+  var any=function(ks){ return ks.some(v); };
+  var rows=function(k){ return !!document.querySelector('#so-o'+i+'-'+k+' .so-o-row'); };
+  _soOfcSameSet(i,'mgr', !any(['mgrName','mgrKana','mgrTitle','mgrNameEn','mgrTitleEn']));
+  _soOfcSameSet(i,'count', !any(['supporterCount','supportStaffCount']));
+  _soOfcSameSet(i,'contact', !any(['cmTel','cmMail','emTel','emMail']));
+  var hk=[]; _SO_OFC_HROWS.forEach(function(r){ hk.push('h_'+r[0]+'_f','h_'+r[0]+'_t','h_'+r[0]+'_n'); });
+  _soOfcSameSet(i,'hours', !any(hk));
+  ['m','s','t'].forEach(function(k){ _soOfcSameSet(i,k,!rows(k)); });
+}
+/* 本店（共通）の名簿（フォーム上の別紙の名簿）を読む */
+function _soMainRosters(){
+  var v=function(id){ var e=document.getElementById(id); return e?String(e.value||'').trim():''; };
+  var m=[], t=[], st=[];
+  document.querySelectorAll('#so-manager-container .so-manager-row').forEach(function(r){ var i=r.getAttribute('data-somgridx'); var p={name:v('f-so_mgr'+i+'_name'),title:v('f-so_mgr'+i+'_title'),name_en:v('f-so_mgr'+i+'_nameEn'),title_en:v('f-so_mgr'+i+'_titleEn')}; if(p.name) m.push(p); });
+  document.querySelectorAll('#so-interp-container .so-interp-row').forEach(function(r){ var i=r.getAttribute('data-sointidx'); var codes=[]; document.querySelectorAll('.so-interp'+i+'-lang:checked').forEach(function(cb){ codes.push(cb.value); }); var p={name:v('f-so_interp'+i+'_name'),kana:v('f-so_interp'+i+'_kana'),language_codes:codes}; var o=v('f-so_interp'+i+'_langOther'); if(o) p.language_other=o; if(p.name) t.push(p); });
+  document.querySelectorAll('#so-staff-container .so-staff-row').forEach(function(r){ var i=r.getAttribute('data-soidx'); var p={name:v('f-so_staff'+i+'_name'),title:v('f-so_staff'+i+'_title'),name_en:v('f-so_staff'+i+'_nameEn'),title_en:v('f-so_staff'+i+'_titleEn'),tel:v('f-so_staff'+i+'_tel')}; if(p.name) st.push(p); });
+  if(!m.length && v('f-so_supportManagerName')) m.push({name:v('f-so_supportManagerName'), kana:v('f-so_supportManagerKana'), title:v('f-so_supportManagerTitle'), name_en:'', title_en:v('f-so_supportManagerTitleEn')});
+  return {support_managers:m, support_staff:st, interpreters:t};
 }
 function _soOfficeSupportRead(i, o){
   var v=function(k){ var e=document.getElementById('f-so_office'+i+'_'+k); return e?String(e.value||'').trim():''; };
   var put=function(k,val){ if(val) o[k]=val; };
-  put('supportManagerName', v('mgrName')); put('supportManagerKana', v('mgrKana')); put('supportManagerTitle', v('mgrTitle'));
-  put('supportManagerNameEn', v('mgrNameEn')); put('supportManagerTitleEn', v('mgrTitleEn'));
-  put('supporterCount', v('supporterCount')); put('supportStaffCount', v('supportStaffCount'));
+  if(!_soOfcSame(i,'mgr')){ put('supportManagerName', v('mgrName')); put('supportManagerKana', v('mgrKana')); put('supportManagerTitle', v('mgrTitle'));
+    put('supportManagerNameEn', v('mgrNameEn')); put('supportManagerTitleEn', v('mgrTitleEn')); }
+  if(!_soOfcSame(i,'count')){ put('supporterCount', v('supporterCount')); put('supportStaffCount', v('supportStaffCount')); }
   var rv=function(k,j,f){ var e=document.getElementById('f-so_o'+i+k+j+'_'+f); return e?String(e.value||'').trim():''; };
   var rows=function(k){ var out=[]; document.querySelectorAll('#so-o'+i+'-'+k+' .so-o-row').forEach(function(r){ out.push(r.getAttribute('data-j')); }); return out; };
   var att={};
@@ -2240,6 +2283,13 @@ function _soOfficeSupportRead(i, o){
     var p={name:rv('t',j,'name'), kana:rv('t',j,'kana'), language_codes:codes}; if(other) p.language_other=other; return p;
   }).filter(function(p){ return p.name; });
   if(it.length) att.interpreters=it;
+  // ver.20261201.10: 「本店と同じ」の名簿は送らない。どれか1つでも事業所の名簿にしたときは、本店と同じ名簿に本店の名簿を写す
+  var own={m:!_soOfcSame(i,'m'), s:!_soOfcSame(i,'s'), t:!_soOfcSame(i,'t')}, key={m:'support_managers', s:'support_staff', t:'interpreters'};
+  Object.keys(key).forEach(function(k){ if(!own[k]) delete att[key[k]]; });
+  if(Object.keys(att).length){
+    var main=_soMainRosters();
+    Object.keys(key).forEach(function(k){ if(!own[k] && main[key[k]].length) att[key[k]]=JSON.parse(JSON.stringify(main[key[k]])); });
+  }
   if(Object.keys(att).length) o.attachments=att;
   _soOfcContactFormRead(i,o);   // ver.20261201.05
   return o;
@@ -2264,6 +2314,7 @@ function _soOfficeSupportFill(i, of){
   fill('s', a.support_staff, {name:'name', title:'title', nameEn:'name_en', titleEn:'title_en', tel:'tel'});
   fill('t', a.interpreters, {name:'name', kana:'kana', langOther:'language_other'});
   _soOfcContactFormFill(i, of);   // ver.20261201.05
+  _soOfcSameInit(i);   // ver.20261201.10: 入っている項目は「本店と同じ」を外す
   var d=g('sup'); if(d && (of.supportManagerName||of.supportManager||of.supporterCount||of.supportStaffCount||Object.keys(a).length||of.hours||of.consultMethods||of.emergencyContact)) d.open=true;
 }
 function _soFormOfficeRow(i){
@@ -2337,11 +2388,11 @@ function _soOfcApply(){
     if(String(step.style.display)!=='none'){
       var d=document.getElementById('f-so_office'+sel+'_sup');
       if(d && d.parentNode!==panel){ panel.innerHTML=''; panel.appendChild(d); }
-      if(d){ d.open=true; var sm=d.querySelector('summary'); if(sm) sm.style.display='none'; d.style.borderTop='none'; d.style.background='#fff'; d.style.borderRadius='14px'; d.style.padding='16px'; d.style.boxShadow='0 1px 3px rgba(15,23,42,.08)'; d.style.marginTop='0'; }
+      if(d){ d.open=true; var sm=d.querySelector('summary'); if(sm) sm.style.display='none'; var dsc=d.querySelector('.so-ofc-desc'); if(dsc) dsc.style.display='none'; d.style.borderTop='none'; d.style.background='#fff'; d.style.borderRadius='14px'; d.style.padding='16px'; d.style.boxShadow='0 1px 3px rgba(15,23,42,.08)'; d.style.marginTop='0'; }
       var nm=(_soOfcList().filter(function(o){ return String(o.i)===String(sel); })[0]||{}).name||'';
       if(!panel.querySelector('.so-ofc-head')) panel.insertAdjacentHTML('afterbegin','<div class="so-ofc-head card" style="margin-bottom:10px;"></div>');
       var hd=panel.querySelector('.so-ofc-head');
-      hd.innerHTML='<div class="section-title">🏢 '+String(nm).replace(/[<>&"]/g,'')+' の支援体制</div><div style="font-size:13px;color:#6b7280;line-height:1.7;">本店（共通）と違うところだけ入力してください。空欄は本店（共通）の内容を使います。<br>すべての事業所の入力が終わったら「本店（共通）」に戻って送信できます。</div>';
+      hd.innerHTML='<div class="section-title">🏢 '+String(nm).replace(/[<>&"]/g,'')+' の支援体制</div><div style="font-size:13px;color:#6b7280;line-height:1.7;">本店（共通）と同じ項目は<b>「本店と同じ」にチェックが入ったまま</b>で大丈夫です。違う項目だけチェックを外して入力してください。<br>入力が終わったら、そのまま送信できます。</div>';
       if(d) hd.parentNode.insertBefore(d, hd.nextSibling);
     }
   });
