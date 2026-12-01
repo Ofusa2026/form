@@ -222,7 +222,8 @@ html { scroll-padding-top: 70px; scroll-padding-bottom: 200px; }
 </div>
 
 <script>
-var FORM_VERSION = 'ver.20261201.04'; // 登録支援機関のヒアリング：通訳者の対応言語にシンハラ語・モンゴル語・タガログ語を追加。
+var FORM_VERSION = 'ver.20261201.05'; // 登録支援機関のヒアリング：事業所ごとに相談・緊急時の連絡先と対応時間（本店と違うときだけ）。
+// var FORM_VERSION = 'ver.20261201.04'; // 登録支援機関のヒアリング：通訳者の対応言語にシンハラ語・モンゴル語・タガログ語を追加。
 // var FORM_VERSION = 'ver.20261201.03'; // 登録支援機関のヒアリング：事業所ごとの名簿を本店と同じ入力欄に（英語の氏名・役職、通訳者のふりがな・対応言語のチェック）。
 // var FORM_VERSION = 'ver.20261201.02'; // 登録支援機関のヒアリング：本店以外の事業所ごとに「この事業所の支援体制」（支援責任者・人数・名簿）を入力できるように。 2025年1月1日の質問に「申請で必要となることがあるので、お聞きしています。」を添えた ／ ver.20261126.02: 特定技能（1号・2号）の変更・更新に「2025年1月1日に日本に住んでいたか」＋都道府県・市区町村のプルダウン（はい／いいえだけ必須）を追加 ／ ver.20261126.01: 雇用条件書の確認画面：「更新の判断基準」は「更新する場合があり得る」のときだけ出す（自動的に更新する／更新しないで「未入力」が出て送信できなかった不具合）。チェックした判断基準が確認画面に出ない不具合も修正
 // var FORM_VERSION = 'ver.20261201.01'; // 農業 11-1号（誓約事項３・雇用経験）を【分野別】農業タブへ（所属機関ごと）。前に聞いた会社は前回の回答を入れて確認だけ・URLの nogyo=skip で聞かない・農業だけのリンク（part=nogyo）・直近ヒアリング日（nogyoHearingDate）・過去5年以内／6か月以上のチェック
@@ -2143,6 +2144,55 @@ function _soOfcAddRow(i,k){
   c.insertAdjacentHTML('beforeend', _soOfcRowHtml(i,k,_soOfcRowN[key]));
   return _soOfcRowN[key];
 }
+/* ver.20261201.05: 事業所ごとの相談・緊急時の連絡先と対応時間（本店と違うときだけ）。
+   保存の形は O-Link・案シスと同じ：offices[i].consultMethods・emergencyContact（{tel,telNo,mail,mailAddr}）、offices[i].hours（{mon:{from,to,none},…}）。
+   入れた項目だけ、1-17号で本店（共通）の値に重ねる。 */
+var _SO_OFC_HROWS=[['wd','平日（月〜金）',['mon','tue','wed','thu','fri']],['sat','土',['sat']],['sun','日',['sun']],['hol','祝日',['hol']]];
+function _soOfcContactFormHtml(i){
+  var st=_SO_OFC_INP, id=function(k){ return 'f-so_office'+i+'_'+k; };
+  var lb=function(t){ return '<div style="font-size:12px;font-weight:700;color:#374151;margin:10px 0 4px;">'+t+'</div>'; };
+  var h=lb('この事業所の相談窓口・緊急時の連絡先（本店と違うときだけ）');
+  h+='<div style="display:flex;flex-wrap:wrap;gap:6px;">'
+    +'<input type="tel" id="'+id('cmTel')+'" placeholder="相談の電話番号" style="flex:1 1 45%;min-width:140px;'+st+'">'
+    +'<input type="email" id="'+id('cmMail')+'" placeholder="相談のメールアドレス" style="flex:1 1 45%;min-width:140px;'+st+'">'
+    +'<input type="tel" id="'+id('emTel')+'" placeholder="緊急時の電話番号" style="flex:1 1 45%;min-width:140px;'+st+'">'
+    +'<input type="email" id="'+id('emMail')+'" placeholder="緊急時のメールアドレス" style="flex:1 1 45%;min-width:140px;'+st+'">'
+    +'</div>';
+  h+=lb('この事業所の対応時間（本店と違うときだけ）');
+  _SO_OFC_HROWS.forEach(function(r){
+    h+='<div style="display:flex;align-items:center;gap:6px;margin-bottom:6px;flex-wrap:wrap;"><span style="width:100px;font-size:13px;color:#374151;">'+r[1]+'</span>'
+      +'<input type="time" id="'+id('h_'+r[0]+'_f')+'" style="flex:1 1 90px;'+st+'"><span style="color:#9ca3af;">〜</span><input type="time" id="'+id('h_'+r[0]+'_t')+'" style="flex:1 1 90px;'+st+'">'
+      +'<label style="font-size:12px;color:#6b7280;display:inline-flex;align-items:center;gap:4px;"><input type="checkbox" id="'+id('h_'+r[0]+'_n')+'">対応なし</label></div>';
+  });
+  return h;
+}
+function _soOfcContactFormRead(i,o){
+  var v=function(k){ var e=document.getElementById('f-so_office'+i+'_'+k); return e?String(e.value||'').trim():''; };
+  var c=function(k){ var e=document.getElementById('f-so_office'+i+'_'+k); return !!(e&&e.checked); };
+  var m=function(tel,mail){ var r={}; if(tel){ r.tel=true; r.telNo=tel; } if(mail){ r.mail=true; r.mailAddr=mail; } return Object.keys(r).length?r:null; };
+  var cm=m(v('cmTel'),v('cmMail')), em=m(v('emTel'),v('emMail'));
+  if(cm) o.consultMethods=cm; if(em) o.emergencyContact=em;
+  var H={};
+  _SO_OFC_HROWS.forEach(function(r){
+    var f=v('h_'+r[0]+'_f'), t=v('h_'+r[0]+'_t'), n=c('h_'+r[0]+'_n');
+    if(!(f||t||n)) return;
+    r[2].forEach(function(d){ H[d]= n ? {none:true} : {from:f, to:t}; });
+  });
+  if(Object.keys(H).length) o.hours=H;
+  return o;
+}
+function _soOfcContactFormFill(i,of){
+  of=of||{};
+  var set=function(k,val){ var e=document.getElementById('f-so_office'+i+'_'+k); if(e && val) e.value=val; };
+  var cm=of.consultMethods||{}, em=of.emergencyContact||{};
+  set('cmTel', cm.telNo); set('cmMail', cm.mailAddr); set('emTel', em.telNo); set('emMail', em.mailAddr);
+  var H=of.hours||{};
+  _SO_OFC_HROWS.forEach(function(r){
+    var x=H[r[2][0]]; if(!x) return;
+    if(x.none){ var e=document.getElementById('f-so_office'+i+'_h_'+r[0]+'_n'); if(e) e.checked=true; return; }
+    set('h_'+r[0]+'_f', x.from); set('h_'+r[0]+'_t', x.to);
+  });
+}
 function _soOfficeSupportHtml(i){
   var id=function(k){ return 'f-so_office'+i+'_'+k; };
   var st=_SO_OFC_INP;
@@ -2160,6 +2210,7 @@ function _soOfficeSupportHtml(i){
     + '<input type="text" inputmode="numeric" id="'+id('supporterCount')+'" placeholder="この事業所で支援している外国人数（人）" style="flex:1 1 45%;min-width:140px;'+st+'">'
     + '<input type="text" inputmode="numeric" id="'+id('supportStaffCount')+'" placeholder="この事業所の支援担当者数（人）" style="flex:1 1 45%;min-width:140px;'+st+'">'
     + '</div>'
+    + _soOfcContactFormHtml(i)   // ver.20261201.05: この事業所の相談・緊急時の連絡先と対応時間
     + sec('m','支援責任者名簿','支援責任者')
     + sec('s','支援担当者名簿','支援担当者')
     + sec('t','通訳者名簿','通訳者')
@@ -2186,6 +2237,7 @@ function _soOfficeSupportRead(i, o){
   }).filter(function(p){ return p.name; });
   if(it.length) att.interpreters=it;
   if(Object.keys(att).length) o.attachments=att;
+  _soOfcContactFormRead(i,o);   // ver.20261201.05
   return o;
 }
 function _soOfficeSupportFill(i, of){
@@ -2207,7 +2259,8 @@ function _soOfficeSupportFill(i, of){
   fill('m', a.support_managers, {name:'name', title:'title', nameEn:'name_en', titleEn:'title_en'});
   fill('s', a.support_staff, {name:'name', title:'title', nameEn:'name_en', titleEn:'title_en', tel:'tel'});
   fill('t', a.interpreters, {name:'name', kana:'kana', langOther:'language_other'});
-  var d=g('sup'); if(d && (of.supportManagerName||of.supportManager||of.supporterCount||of.supportStaffCount||Object.keys(a).length)) d.open=true;
+  _soOfcContactFormFill(i, of);   // ver.20261201.05
+  var d=g('sup'); if(d && (of.supportManagerName||of.supportManager||of.supporterCount||of.supportStaffCount||Object.keys(a).length||of.hours||of.consultMethods||of.emergencyContact)) d.open=true;
 }
 function _soFormOfficeRow(i){
   var st='padding:8px;border:1.5px solid #e5e7eb;border-radius:8px;font-size:15px;min-height:44px;';
