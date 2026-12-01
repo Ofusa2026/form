@@ -222,7 +222,7 @@ html { scroll-padding-top: 70px; scroll-padding-bottom: 200px; }
 </div>
 
 <script>
-var FORM_VERSION = 'ver.20261201.12'; // 登録支援機関ヒアリング：事業所の名簿は「本店と同じ」を外した名簿だけ送る（本店の名簿を写さない）。／ver.20261201.11: 技人国・特定活動46号の企業ヒアリング：関連する項目を同じ枠にまとめた（所在地→企業基本情報、カテゴリー判定＋書類アップロード、事業所・店舗・派遣→就業場所、雇用条件＋報酬の同等性）。
+var FORM_VERSION = 'ver.20261201.13'; // 登録支援機関ヒアリング：案シス・O-Linkで「本店と同じ」を外した事業所の項目は外した状態で開き、外した項目を送る。／ver.20261201.12: 登録支援機関ヒアリング：事業所の名簿は「本店と同じ」を外した名簿だけ送る（本店の名簿を写さない）。／ver.20261201.11: 技人国・特定活動46号の企業ヒアリング：関連する項目を同じ枠にまとめた（所在地→企業基本情報、カテゴリー判定＋書類アップロード、事業所・店舗・派遣→就業場所、雇用条件＋報酬の同等性）。
 // var FORM_VERSION = 'ver.20261201.10'; // 登録支援機関のヒアリング：事業所の支援体制に、項目ごとの「本店と同じ」（チェックを外した項目だけ入力）。
 // var FORM_VERSION = 'ver.20261201.09'; // 登録支援機関のヒアリング：支援を行う事業所が複数あれば、「支援体制」「担当者・その他」の上の事業所タブで選んで入力。
 // var FORM_VERSION = 'ver.20261201.08'; // 技人国・特定活動46号の企業ヒアリング：作成責任者（氏名・役職）をなくし、「代表者」だけにした。
@@ -2288,6 +2288,7 @@ function _soOfficeSupportRead(i, o){
   Object.keys(key).forEach(function(k){ if(!own[k]) delete att[key[k]]; });
   if(Object.keys(att).length) o.attachments=att;
   _soOfcContactFormRead(i,o);   // ver.20261201.05
+  o.ownItems=_SO_OFC_SECS.filter(function(k){ return !_soOfcSame(i,k); }).map(function(k){ return {m:'support_managers',s:'support_staff',t:'interpreters'}[k]||k; });   // ver.20261201.13: 「本店と同じ」を外した項目（空でも送る。案シスが外した状態を回答に合わせる）
   return o;
 }
 function _soOfficeSupportFill(i, of){
@@ -2311,7 +2312,8 @@ function _soOfficeSupportFill(i, of){
   fill('t', a.interpreters, {name:'name', kana:'kana', langOther:'language_other'});
   _soOfcContactFormFill(i, of);   // ver.20261201.05
   _soOfcSameInit(i);   // ver.20261201.10: 入っている項目は「本店と同じ」を外す
-  var d=g('sup'); if(d && (of.supportManagerName||of.supportManager||of.supporterCount||of.supportStaffCount||Object.keys(a).length||of.hours||of.consultMethods||of.emergencyContact)) d.open=true;
+  (Array.isArray(of.ownItems)?of.ownItems:[]).forEach(function(k){ var fk={support_managers:'m',support_staff:'s',interpreters:'t'}[k]||k; if(_SO_OFC_SECS.indexOf(fk)>=0) _soOfcSameSet(i,fk,false); });   // ver.20261201.13: 案シス・O-Linkで「本店と同じ」を外した項目は、外した状態で開く
+  var d=g('sup'); if(d && (of.supportManagerName||of.supportManager||of.supporterCount||of.supportStaffCount||Object.keys(a).length||of.hours||of.consultMethods||of.emergencyContact||(Array.isArray(of.ownItems)&&of.ownItems.length))) d.open=true;
 }
 function _soFormOfficeRow(i){
   var st='padding:8px;border:1.5px solid #e5e7eb;border-radius:8px;font-size:15px;min-height:44px;';
