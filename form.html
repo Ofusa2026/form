@@ -222,7 +222,8 @@ html { scroll-padding-top: 70px; scroll-padding-bottom: 200px; }
 </div>
 
 <script>
-var FORM_VERSION = 'ver.20261201.10'; // 登録支援機関のヒアリング：事業所の支援体制に、項目ごとの「本店と同じ」（チェックを外した項目だけ入力）。
+var FORM_VERSION = 'ver.20261201.11'; // 技人国・特定活動46号の企業ヒアリング：関連する項目を同じ枠にまとめた（所在地→企業基本情報、カテゴリー判定＋書類アップロード、事業所・店舗・派遣→就業場所、雇用条件＋報酬の同等性）。
+// var FORM_VERSION = 'ver.20261201.10'; // 登録支援機関のヒアリング：事業所の支援体制に、項目ごとの「本店と同じ」（チェックを外した項目だけ入力）。
 // var FORM_VERSION = 'ver.20261201.09'; // 登録支援機関のヒアリング：支援を行う事業所が複数あれば、「支援体制」「担当者・その他」の上の事業所タブで選んで入力。
 // var FORM_VERSION = 'ver.20261201.08'; // 技人国・特定活動46号の企業ヒアリング：作成責任者（氏名・役職）をなくし、「代表者」だけにした。
 // var FORM_VERSION = 'ver.20261201.07'; // 技人国・特定活動46号の企業ヒアリング：「労働時間・休日」の欄と、雇用条件書の表示をなくした。
@@ -6401,6 +6402,7 @@ function buildCompanyGijinkokuForm() {
     'このフォームは「技術・人文知識・国際業務」の在留資格申請にあたり、貴社の情報をお伺いするものです。<span style="color:#dc2626;font-weight:700;">*</span> の項目は必須です（途中保存できます）。' +
   '</div>' +
 
+  // ver.20261201.11: 関連する項目を同じ枠にまとめた（11枠→7枠）。項目・必須・送信内容は変えていない
   '<div class="card"><div class="section-title">企業基本情報</div>' +
     '<div class="field"><label>会社名<span class="req">*</span></label><input type="text" id="f-coName" placeholder="例: 株式会社〇〇" oninput="coNameKanaHelper(this.value)"></div>' +
     '<div class="field"><label>会社名（ひらがな）<span class="req">*</span></label><input type="text" id="f-coNameKana" placeholder="例: かぶしきかいしゃ〇〇"><div id="co-kana-suggestion" style="font-size:11px;color:#6b7280;margin-top:3px;"></div></div>' +
@@ -6409,6 +6411,8 @@ function buildCompanyGijinkokuForm() {
     field('f-coEmpInsNo','雇用保険適用事業所番号（11桁）','text',true,'例: 1234-567890-1') +
     field('f-coHomepage','企業ホームページ（URL）','text',false,'例: https://www.example.co.jp') +
     field('f-gjEstablished','設立年月日','date',true,'') +
+    field('f-gjBusiness','事業内容（主な取扱商品・サービス）','textarea',true,'例: 業務用ソフトウェアの受託開発および保守') +
+    '<div class="sub-label">【規模】</div>' +
     '<div class="grid2">' +
       field('f-coCapital','資本金（円）','number',true,'例: 10000000') +
       field('f-coAnnualSales','年間売上金額（円）','number',true,'例: 500000000') +
@@ -6418,33 +6422,7 @@ function buildCompanyGijinkokuForm() {
       field('f-coForeignEmployees','うち外国人職員数','number',true,'例: 5') +
     '</div>' +
     field('f-coTrainees','技能実習生数','number',true,'例: 0') +
-    '<div class="field">' +
-      '<label>所属機関カテゴリー判定<span class="req">*</span></label>' +
-      '<div style="font-size:12px;color:#6b7280;line-height:1.7;margin-bottom:8px;">下記にお答えいただくと、カテゴリー（1〜4）と必要書類が自動で表示されます。</div>' +
-      '<div style="margin-bottom:10px;"><div style="font-size:12px;font-weight:700;color:#374151;line-height:1.6;margin-bottom:4px;">Q1. 四季報の写し、または証券取引所に上場していることを証明できますか？<br><span style="font-weight:400;color:#6b7280;">または「一定の条件を満たす企業等」（<a href="https://www.moj.go.jp/isa/content/930004712.pdf" target="_blank" rel="noopener">対象一覧PDF</a>：ユースエール／くるみん／えるぼし／健康経営優良法人 等）に該当しますか？</span></div>' +
-        '<select id="f-gjCat1" onchange="computeGjCategory()"><option value="">選択してください</option><option value="yes">はい</option><option value="no">いいえ</option></select></div>' +
-      '<div id="gjCatQ2w" style="margin-bottom:10px;display:none;"><div style="font-size:12px;font-weight:700;color:#374151;line-height:1.6;margin-bottom:4px;">Q2. 前年分の法定調書合計表の「源泉徴収税額」が1,000万円以上ありますか？</div>' +
-        '<select id="f-gjCat2" onchange="computeGjCategory()"><option value="">選択してください</option><option value="yes">はい</option><option value="no">いいえ（1,000万円未満）</option></select></div>' +
-      '<div id="gjCatQ3w" style="margin-bottom:10px;display:none;"><div style="font-size:12px;font-weight:700;color:#374151;line-height:1.6;margin-bottom:4px;">Q3. 前年分の職員の給与所得の源泉徴収票等の法定調書合計表を提出していますか？</div>' +
-        '<select id="f-gjCat3" onchange="computeGjCategory()"><option value="">選択してください</option><option value="yes">はい</option><option value="no">いいえ（いずれにも該当しない）</option></select></div>' +
-      '<div id="gjCatResult" style="display:none;padding:12px;border-radius:10px;background:#eff6ff;border:1px solid #bfdbfe;"></div>' +
-      '<input type="hidden" id="f-gjListedCategory" value="">' +
-    '</div>' +
-    field('f-gjBusiness','事業内容（主な取扱商品・サービス）','textarea',true,'例: 業務用ソフトウェアの受託開発および保守') +
-  '</div>' +
-
-  '<div class="card" id="iraiUpCard" style="display:none;">' +
-    '<div class="section-title">必要書類のアップロード</div>' +
-    '<div style="font-size:12px;color:#6b7280;line-height:1.7;margin-bottom:10px;">上で表示された必要書類をこちらからアップロードしてください。（PDF・画像、20MBまで、複数選択できます）</div>' +
-    '<div style="border:2px dashed #bfdbfe;border-radius:10px;padding:16px;text-align:center;background:#f8fbff;">' +
-      '<label for="f-iraiUpFile" style="display:inline-block;background:#2563eb;color:#fff;font-size:14px;font-weight:700;padding:11px 18px;border-radius:8px;cursor:pointer;">ファイルを選択</label>' +
-      '<input type="file" id="f-iraiUpFile" multiple accept=".pdf,image/*" style="display:none;" onchange="iraiUpload(this.files)">' +
-      '<div style="font-size:11px;color:#9ca3af;margin-top:8px;">PDF・JPG・PNG／20MBまで／複数可</div>' +
-    '</div>' +
-    '<div id="iraiUpList" style="margin-top:12px;"></div>' +
-  '</div>' +
-
-  '<div class="card"><div class="section-title">所在地</div>' +
+    '<div class="sub-label">【本社所在地】</div>' +
     '<div class="grid2">' +
       field('f-coPref','都道府県','text',true,'例: 東京都') +
       field('f-coCity','市区町村','text',true,'例: 新宿区') +
@@ -6452,24 +6430,6 @@ function buildCompanyGijinkokuForm() {
     field('f-coAddress','町名番地','text',true,'例: 新宿2丁目1番1号 〇〇ビル3F') +
     field('f-coAddressEn','住所（英語）','text',true,'例: 3F OO Bldg., 2-1-1 Shinjuku, Shinjuku-ku, Tokyo') +
     field('f-coTel','電話番号','text',true,'例: 03-1234-5678') +
-  '</div>' +
-
-  '<div class="card"><div class="section-title">就業場所（配属先事業所）</div>' +
-    '<div style="margin-bottom:10px;">' +
-      '<button type="button" onclick="copyHQToOffice()" style="padding:8px 16px;background:#f0fdf4;color:#15803d;border:1.5px solid #86efac;border-radius:8px;font-size:12px;font-weight:700;cursor:pointer;">🏢 本社と同じ住所を転記</button>' +
-    '</div>' +
-    field('f-officeName','事業所名','text',true,'例: 株式会社〇〇 本社') +
-    field('f-officeAddress','事業所住所','text',true,'例: 東京都新宿区新宿2丁目1番1号') +
-    field('f-officeTel','事業所電話番号','text',true,'例: 03-1234-5678') +
-  '</div>' +
-
-  '<div class="card"><div class="section-title">管理する店舗情報</div>' +
-    field('f-gjHasStore','管理・担当する店舗の有無','select',true,'',null,['','なし','あり']) +
-    '<div id="storeBlock" style="display:none;">' +
-      '<div style="font-size:11px;color:#9ca3af;margin:10px 0;">申請人が管理・担当する店舗の店名・住所・電話番号をご記入ください（複数可）。</div>' +
-      '<div id="storeRows">' + storeRow(1) + '</div>' +
-      '<button type="button" id="addStoreBtn" onclick="addStoreRow()" style="font-size:11px;padding:5px 14px;background:white;border:1.5px dashed #c7d2fe;border-radius:6px;color:#6366f1;cursor:pointer;font-weight:700;">＋ 店舗を追加</button>' +
-    '</div>' +
   '</div>' +
 
   '<div class="card"><div class="section-title">代表者</div>' +
@@ -6495,6 +6455,31 @@ function buildCompanyGijinkokuForm() {
     // ver.20261201.08: 技人国は作成責任者を聞かない（代表者だけ）
   '</div>' +
 
+  '<div class="card"><div class="section-title">所属機関カテゴリー・必要書類</div>' +
+    '<div class="field">' +
+      '<label>所属機関カテゴリー判定<span class="req">*</span></label>' +
+      '<div style="font-size:12px;color:#6b7280;line-height:1.7;margin-bottom:8px;">下記にお答えいただくと、カテゴリー（1〜4）と必要書類が自動で表示されます。</div>' +
+      '<div style="margin-bottom:10px;"><div style="font-size:12px;font-weight:700;color:#374151;line-height:1.6;margin-bottom:4px;">Q1. 四季報の写し、または証券取引所に上場していることを証明できますか？<br><span style="font-weight:400;color:#6b7280;">または「一定の条件を満たす企業等」（<a href="https://www.moj.go.jp/isa/content/930004712.pdf" target="_blank" rel="noopener">対象一覧PDF</a>：ユースエール／くるみん／えるぼし／健康経営優良法人 等）に該当しますか？</span></div>' +
+        '<select id="f-gjCat1" onchange="computeGjCategory()"><option value="">選択してください</option><option value="yes">はい</option><option value="no">いいえ</option></select></div>' +
+      '<div id="gjCatQ2w" style="margin-bottom:10px;display:none;"><div style="font-size:12px;font-weight:700;color:#374151;line-height:1.6;margin-bottom:4px;">Q2. 前年分の法定調書合計表の「源泉徴収税額」が1,000万円以上ありますか？</div>' +
+        '<select id="f-gjCat2" onchange="computeGjCategory()"><option value="">選択してください</option><option value="yes">はい</option><option value="no">いいえ（1,000万円未満）</option></select></div>' +
+      '<div id="gjCatQ3w" style="margin-bottom:10px;display:none;"><div style="font-size:12px;font-weight:700;color:#374151;line-height:1.6;margin-bottom:4px;">Q3. 前年分の職員の給与所得の源泉徴収票等の法定調書合計表を提出していますか？</div>' +
+        '<select id="f-gjCat3" onchange="computeGjCategory()"><option value="">選択してください</option><option value="yes">はい</option><option value="no">いいえ（いずれにも該当しない）</option></select></div>' +
+      '<div id="gjCatResult" style="display:none;padding:12px;border-radius:10px;background:#eff6ff;border:1px solid #bfdbfe;"></div>' +
+      '<input type="hidden" id="f-gjListedCategory" value="">' +
+    '</div>' +
+    '<div id="iraiUpCard" style="display:none;margin-top:14px;">' +
+    '<div class="sub-label">【必要書類のアップロード】</div>' +
+    '<div style="font-size:12px;color:#6b7280;line-height:1.7;margin-bottom:10px;">上で表示された必要書類をこちらからアップロードしてください。（PDF・画像、20MBまで、複数選択できます）</div>' +
+    '<div style="border:2px dashed #bfdbfe;border-radius:10px;padding:16px;text-align:center;background:#f8fbff;">' +
+      '<label for="f-iraiUpFile" style="display:inline-block;background:#2563eb;color:#fff;font-size:14px;font-weight:700;padding:11px 18px;border-radius:8px;cursor:pointer;">ファイルを選択</label>' +
+      '<input type="file" id="f-iraiUpFile" multiple accept=".pdf,image/*" style="display:none;" onchange="iraiUpload(this.files)">' +
+      '<div style="font-size:11px;color:#9ca3af;margin-top:8px;">PDF・JPG・PNG／20MBまで／複数可</div>' +
+    '</div>' +
+    '<div id="iraiUpList" style="margin-top:12px;"></div>' +
+    '</div>' +
+  '</div>' +
+
   '<div class="card"><div class="section-title">配属部署・職務内容</div>' +
     '<div style="font-size:11px;color:#9ca3af;margin-bottom:10px;">雇用理由書の中心となる項目です。できるだけ具体的にご記入ください。</div>' +
     '<div class="grid2">' +
@@ -6509,7 +6494,22 @@ function buildCompanyGijinkokuForm() {
     field('f-gjSimpleWork','単純作業の有無・割合','text',true,'例: なし（専門業務が中心）') +
   '</div>' +
 
-  '<div class="card"><div class="section-title">派遣雇用の場合</div>' +
+  '<div class="card"><div class="section-title">就業場所</div>' +
+    '<div class="sub-label">【配属先の事業所】</div>' +
+    '<div style="margin-bottom:10px;">' +
+      '<button type="button" onclick="copyHQToOffice()" style="padding:8px 16px;background:#f0fdf4;color:#15803d;border:1.5px solid #86efac;border-radius:8px;font-size:12px;font-weight:700;cursor:pointer;">🏢 本社と同じ住所を転記</button>' +
+    '</div>' +
+    field('f-officeName','事業所名','text',true,'例: 株式会社〇〇 本社') +
+    field('f-officeAddress','事業所住所','text',true,'例: 東京都新宿区新宿2丁目1番1号') +
+    field('f-officeTel','事業所電話番号','text',true,'例: 03-1234-5678') +
+    '<div class="sub-label">【管理・担当する店舗】</div>' +
+    field('f-gjHasStore','管理・担当する店舗の有無','select',true,'',null,['','なし','あり']) +
+    '<div id="storeBlock" style="display:none;">' +
+      '<div style="font-size:11px;color:#9ca3af;margin:10px 0;">申請人が管理・担当する店舗の店名・住所・電話番号をご記入ください（複数可）。</div>' +
+      '<div id="storeRows">' + storeRow(1) + '</div>' +
+      '<button type="button" id="addStoreBtn" onclick="addStoreRow()" style="font-size:11px;padding:5px 14px;background:white;border:1.5px dashed #c7d2fe;border-radius:6px;color:#6366f1;cursor:pointer;font-weight:700;">＋ 店舗を追加</button>' +
+    '</div>' +
+    '<div class="sub-label">【派遣雇用】</div>' +
     field('f-gjHaken','派遣雇用ですか','select',true,'',null,['','いいえ（直接雇用）','はい（派遣雇用）']) +
     '<div id="hakenBlock" style="display:none;">' +
       '<div style="font-size:11px;color:#9ca3af;margin:10px 0;">派遣先の情報をご記入ください。</div>' +
@@ -6526,12 +6526,8 @@ function buildCompanyGijinkokuForm() {
     '</div>' +
   '</div>' +
 
-  '<div class="card"><div class="section-title">雇用条件</div>' +
+  '<div class="card"><div class="section-title">雇用条件・報酬</div>' +
     field('f-gjEmployType','雇用形態','select',true,'',null,['','正社員','契約社員','その他']) +
-    // ver.20261201.06: 賃金は「月給」だけ聞く（給与形態・手当・社会保険・支払方法・締め日・支払日は聞かない）
-    '<div class="sub-label">【給与】</div>' +
-    field('f-salaryMonthly','月給（円）','number',true,'例: 250000') +
-
     '<div class="sub-label">【契約期間】</div>' +
     field('f-gjContractTermFlg','契約期間の定めの有無','select',true,'',null,['','定めなし（無期）','定めあり（有期）']) +
     '<div class="grid2">' +
@@ -6539,10 +6535,10 @@ function buildCompanyGijinkokuForm() {
       '<div id="gjContractEndWrap" style="display:none;">' + field('f-contractEnd','契約終了日','date',true,'') + '</div>' +
     '</div>' +
     field('f-contractRenewal','契約更新の有無','select',true,'',null,['','期間の定めなし','更新する場合があり得る','更新しない','自動更新']) +
-  '</div>' +
-
-  // ver.20261201.07: 技人国は「労働時間・休日」を聞かない（始業・終業・休憩・所定労働・休日を削除）
-  '<div class="card"><div class="section-title">報酬の同等性</div>' +
+    // ver.20261201.06: 賃金は「月給」だけ聞く（給与形態・手当・社会保険・支払方法・締め日・支払日は聞かない）
+    '<div class="sub-label">【給与】</div>' +
+    field('f-salaryMonthly','月給（円）','number',true,'例: 250000') +
+    '<div class="sub-label">【報酬の同等性】</div>' +
     '<div style="font-size:11px;color:#9ca3af;margin-bottom:10px;">日本人が従事する場合に受ける報酬と同等額以上であることの確認（審査で重視されます）。</div>' +
     field('f-gjCompExists','同種の業務を行う日本人従業員の有無','select',true,'',null,['','いる','いない']) +
     '<div id="gjCompYes" style="display:none;">' +
