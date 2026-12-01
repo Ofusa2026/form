@@ -222,7 +222,8 @@ html { scroll-padding-top: 70px; scroll-padding-bottom: 200px; }
 </div>
 
 <script>
-var FORM_VERSION = 'ver.20261201.05'; // 登録支援機関のヒアリング：事業所ごとに相談・緊急時の連絡先と対応時間（本店と違うときだけ）。
+var FORM_VERSION = 'ver.20261201.06'; // 技人国・特定活動46号の企業ヒアリング：賃金は「月給」だけに（給与形態・手当・社会保険・支払方法・締め日・支払日を削除）。
+// var FORM_VERSION = 'ver.20261201.05'; // 登録支援機関のヒアリング：事業所ごとに相談・緊急時の連絡先と対応時間（本店と違うときだけ）。
 // var FORM_VERSION = 'ver.20261201.04'; // 登録支援機関のヒアリング：通訳者の対応言語にシンハラ語・モンゴル語・タガログ語を追加。
 // var FORM_VERSION = 'ver.20261201.03'; // 登録支援機関のヒアリング：事業所ごとの名簿を本店と同じ入力欄に（英語の氏名・役職、通訳者のふりがな・対応言語のチェック）。
 // var FORM_VERSION = 'ver.20261201.02'; // 登録支援機関のヒアリング：本店以外の事業所ごとに「この事業所の支援体制」（支援責任者・人数・名簿）を入力できるように。 2025年1月1日の質問に「申請で必要となることがあるので、お聞きしています。」を添えた ／ ver.20261126.02: 特定技能（1号・2号）の変更・更新に「2025年1月1日に日本に住んでいたか」＋都道府県・市区町村のプルダウン（はい／いいえだけ必須）を追加 ／ ver.20261126.01: 雇用条件書の確認画面：「更新の判断基準」は「更新する場合があり得る」のときだけ出す（自動的に更新する／更新しないで「未入力」が出て送信できなかった不具合）。チェックした判断基準が確認画面に出ない不具合も修正
@@ -6405,29 +6406,9 @@ function buildCompanyGijinkokuForm() {
 
   '<div class="card"><div class="section-title">雇用条件</div>' +
     field('f-gjEmployType','雇用形態','select',true,'',null,['','正社員','契約社員','その他']) +
+    // ver.20261201.06: 賃金は「月給」だけ聞く（給与形態・手当・社会保険・支払方法・締め日・支払日は聞かない）
     '<div class="sub-label">【給与】</div>' +
-    '<div class="grid2">' +
-      field('f-salaryType','給与形態','select',true,'',null,['','月給','時給','日給','年俸']) +
-      field('f-salaryMonthly','基本給（月額・円）','number',true,'例: 250000') +
-    '</div>' +
-
-    '<div class="sub-label">【手当】</div>' +
-    '<div id="allowanceRows">' + allowanceRow(1) + '</div>' +
-    '<button type="button" id="addAllowanceBtn" onclick="addAllowanceRow()" style="font-size:11px;padding:4px 14px;background:white;border:1.5px dashed #c7d2fe;border-radius:6px;color:#6366f1;cursor:pointer;font-weight:700;margin-bottom:10px;">＋ 手当を追加</button>' +
-
-    '<div class="sub-label">【社会保険】</div>' +
-    '<div class="grid2">' +
-      field('f-insKenpo','健康保険 加入','select',true,'',null,['','加入','未加入']) +
-      field('f-insPension','厚生年金 加入','select',true,'',null,['','加入','未加入']) +
-    '</div>' +
-    '<div class="grid2">' +
-      field('f-insEmp','雇用保険 加入','select',true,'',null,['','加入','未加入']) +
-      field('f-insLabor','労災保険 加入','select',true,'',null,['','加入','未加入']) +
-    '</div>' +
-
-    '<div class="sub-label">【支払方法・締め日】</div>' +
-    field('f-payMethod','支払方法','select',true,'',null,['','口座振込','現金','その他']) +
-    buildPayDateFields() +
+    field('f-salaryMonthly','月給（円）','number',true,'例: 250000') +
 
     '<div class="sub-label">【契約期間】</div>' +
     field('f-gjContractTermFlg','契約期間の定めの有無','select',true,'',null,['','定めなし（無期）','定めあり（有期）']) +
@@ -7419,15 +7400,8 @@ function collectData() {
       hakenName: val('f-hakenName'), hakenCorpNo: val('f-hakenCorpNo'), hakenBusiness: val('f-hakenBusiness'),
       hakenCapital: val('f-hakenCapital'), hakenAnnualSales: val('f-hakenAnnualSales'),
       hakenAddress: val('f-hakenAddress'), hakenTel: val('f-hakenTel'), hakenPeriod: val('f-hakenPeriod'),
-      salaryType: val('f-salaryType'), salaryMonthly: val('f-salaryMonthly'),
-      allowance1Name: val('f-allowance1Name'), allowance1Amount: val('f-allowance1Amount'), allowance1Cond: val('f-allowance1Cond'),
-      allowance2Name: val('f-allowance2Name'), allowance2Amount: val('f-allowance2Amount'), allowance2Cond: val('f-allowance2Cond'),
-      allowance3Name: val('f-allowance3Name'), allowance3Amount: val('f-allowance3Amount'), allowance3Cond: val('f-allowance3Cond'),
-      allowance4Name: val('f-allowance4Name'), allowance4Amount: val('f-allowance4Amount'), allowance4Cond: val('f-allowance4Cond'),
-      insKenpo: val('f-insKenpo'), insPension: val('f-insPension'),
-      insEmp: val('f-insEmp'), insLabor: val('f-insLabor'),
-      payMethod: val('f-payMethod'),
-      ...collectPayDate(),
+      // ver.20261201.06: 賃金は月給だけ（手当・社会保険・支払方法・締め日・支払日は送らない）
+      salaryType: val('f-salaryMonthly') ? '月給' : '', salaryMonthly: val('f-salaryMonthly'),
       contractStart: val('f-contractStart'), contractEnd: val('f-contractEnd'), contractRenewal: val('f-contractRenewal'),
       contractTermFlg: val('f-gjContractTermFlg'),
       // 労働時間・休日
@@ -7936,16 +7910,14 @@ function _gjCompanyValidate() {
   }
   // 契約期間：有期なら契約終了日必須
   if (val('f-gjContractTermFlg') === '定めあり（有期）' && !val('f-contractEnd')) return '「契約終了日」は必須です（有期契約のため）。';
-  // 締め日・支払日
-  if (!val('f-payCutoffMonth') || !val('f-payCutoffDay')) return '「締め日」は必須です。';
-  if (!val('f-payDayMonth') || !val('f-payDayDay')) return '「支払日」は必須です。';
+  // ver.20261201.06: 締め日・支払日は聞かなくなったのでチェックしない
   // 報酬の同等性：いる／いないで必須項目を切替
   var ex = val('f-gjCompExists');
   if (ex === 'いる') {
     var _own = parseInt(val('f-salaryMonthly')||'0',10), _jp = parseInt(val('f-jpCompSalary')||'0',10);
     if (_own && _jp && _own < _jp && !window._gjSalaryAck) {
       window._gjSalaryAck = true;
-      return '基本給（' + _own.toLocaleString() + '円）が同種業務の日本人（' + _jp.toLocaleString() + '円）より低くなっています。技人国は日本人と同等額以上が要件です。経験年数の差など理由がある場合は「同等額以上であることの理由」に記入のうえ、もう一度送信してください。';
+      return '月給（' + _own.toLocaleString() + '円）が同種業務の日本人（' + _jp.toLocaleString() + '円）より低くなっています。技人国は日本人と同等額以上が要件です。経験年数の差など理由がある場合は「同等額以上であることの理由」に記入のうえ、もう一度送信してください。';
     }
     if (!val('f-jpCompExp')) return '「日本人従業員の経験年数」は必須です。';
     if (!val('f-jpCompJobDesc')) return '「日本人従業員の職務内容」は必須です。';
