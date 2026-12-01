@@ -222,7 +222,8 @@ html { scroll-padding-top: 70px; scroll-padding-bottom: 200px; }
 </div>
 
 <script>
-var FORM_VERSION = 'ver.20261201.02'; // 登録支援機関のヒアリング：本店以外の事業所ごとに「この事業所の支援体制」（支援責任者・人数・名簿）を入力できるように。 2025年1月1日の質問に「申請で必要となることがあるので、お聞きしています。」を添えた ／ ver.20261126.02: 特定技能（1号・2号）の変更・更新に「2025年1月1日に日本に住んでいたか」＋都道府県・市区町村のプルダウン（はい／いいえだけ必須）を追加 ／ ver.20261126.01: 雇用条件書の確認画面：「更新の判断基準」は「更新する場合があり得る」のときだけ出す（自動的に更新する／更新しないで「未入力」が出て送信できなかった不具合）。チェックした判断基準が確認画面に出ない不具合も修正
+var FORM_VERSION = 'ver.20261201.03'; // 登録支援機関のヒアリング：事業所ごとの名簿を本店と同じ入力欄に（英語の氏名・役職、通訳者のふりがな・対応言語のチェック）。
+// var FORM_VERSION = 'ver.20261201.02'; // 登録支援機関のヒアリング：本店以外の事業所ごとに「この事業所の支援体制」（支援責任者・人数・名簿）を入力できるように。 2025年1月1日の質問に「申請で必要となることがあるので、お聞きしています。」を添えた ／ ver.20261126.02: 特定技能（1号・2号）の変更・更新に「2025年1月1日に日本に住んでいたか」＋都道府県・市区町村のプルダウン（はい／いいえだけ必須）を追加 ／ ver.20261126.01: 雇用条件書の確認画面：「更新の判断基準」は「更新する場合があり得る」のときだけ出す（自動的に更新する／更新しないで「未入力」が出て送信できなかった不具合）。チェックした判断基準が確認画面に出ない不具合も修正
 // var FORM_VERSION = 'ver.20261201.01'; // 農業 11-1号（誓約事項３・雇用経験）を【分野別】農業タブへ（所属機関ごと）。前に聞いた会社は前回の回答を入れて確認だけ・URLの nogyo=skip で聞かない・農業だけのリンク（part=nogyo）・直近ヒアリング日（nogyoHearingDate）・過去5年以内／6か月以上のチェック
 // var FORM_VERSION = 'ver.20261130.07'; // 介護タブの案内：常勤の意味（パート・短時間は含めない）、技能実習生・EPA候補者・留学生・特定技能は日本人等に入れない、数えるのはこの事業所だけ（運用要領に合わせる）。いない欄は0を入力
 // var FORM_VERSION = 'ver.20261130.06'; // 介護タブを付けるかは大房（案シス）の判断：URLの field=介護 か、会社の案件が介護だけのときだけ出す。介護と他の分野が混ざる会社に「今回介護はありますか？」と聞くのはやめた
@@ -2109,32 +2110,55 @@ function _soOfficePrefSelect(i){
   h+='</select>';
   return h;
 }
-/* ver.20261201.02: 事業所ごとの支援体制（支援計画書 1-17号用）。本店と違うときだけ入力。
+/* ver.20261201.03: 事業所ごとの支援体制（支援計画書 1-17号用）。本店と違うときだけ入力。
+   名簿は本店の別紙の名簿と同じ入力欄（氏名・役職・英語・電話／通訳者はふりがな・対応言語）。
    保存の形は O-Link・案シスと同じ（offices[i].supportManagerName… / supporterCount / supportStaffCount / attachments.{support_managers, support_staff, interpreters}）。 */
 var _SO_OFC_LANG=[['vi',/ベトナム|vietnam/i],['id',/インドネシア|indonesia/i],['zh',/中国|台湾|chinese|mandarin/i],['th',/タイ|thai/i],['ne',/ネパール|nepal/i],['km',/クメール|カンボジア|khmer|cambod/i],['my',/ミャンマー|ビルマ|myanmar|burm/i],['en',/英語|english/i],['si',/シンハラ|sinhal/i],['mn',/モンゴル|mongol/i],['tl',/タガログ|フィリピン|tagalog|filipino/i],['ko',/韓国|朝鮮|korean/i]];
+var _soOfcRowN={};
+var _SO_OFC_INP='padding:8px;border:1.5px solid #e5e7eb;border-radius:8px;font-size:15px;min-height:44px;box-sizing:border-box;';
+function _soOfcRowHtml(i,k,j){
+  var id=function(f){ return 'f-so_o'+i+k+j+'_'+f; };
+  var inp=function(f,ph,w,t){ return '<input type="'+(t||'text')+'" id="'+id(f)+'" placeholder="'+ph+'" style="flex:1 1 '+(w||'45%')+';min-width:130px;'+_SO_OFC_INP+'">'; };
+  var h='<div class="so-o-row" data-j="'+j+'" style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px;padding:8px;border:1px solid #eef2f7;border-radius:8px;background:#fafafa;position:relative;">';
+  h+='<button type="button" onclick="this.parentNode.remove()" style="position:absolute;top:4px;right:4px;font-size:11px;padding:2px 7px;border:1px solid #ef4444;color:#ef4444;background:#fff;border-radius:6px;cursor:pointer;">✕</button>';
+  if(k==='m'){ h+=inp('name','氏名')+inp('title','役職（例：支店長）')+inp('nameEn','🌐 氏名（英語）')+inp('titleEn','🌐 役職（英語）'); }
+  else if(k==='s'){ h+=inp('name','氏名')+inp('title','役職（なし可）')+inp('nameEn','🌐 氏名（英語）')+inp('titleEn','🌐 役職（英語）')+inp('tel','📞 電話番号','93%','tel'); }
+  else {
+    h+=inp('name','氏名（例：SAFIRA ROSIKA）')+inp('kana','ふりがな（例：さふぃら ろしか）');
+    h+='<div style="flex:1 1 100%;display:flex;flex-wrap:wrap;gap:6px;margin-top:2px;"><div style="flex:1 1 100%;font-size:12px;color:#6b7280;">対応言語（複数選択可）</div>';
+    (typeof _SO_LANG_MASTER!=='undefined'?_SO_LANG_MASTER:[]).forEach(function(l){
+      h+='<label style="display:inline-flex;align-items:center;gap:4px;font-size:13px;background:#f8fafc;border:1px solid #e5e7eb;border-radius:8px;padding:6px 10px;cursor:pointer;"><input type="checkbox" class="so-o'+i+'t'+j+'-lang" value="'+l.code+'" style="width:16px;height:16px;">'+l.flag+' '+l.ja+'</label>';
+    });
+    h+=inp('langOther','その他の言語（自由入力）','100%')+'</div>';
+  }
+  return h+'</div>';
+}
+function _soOfcAddRow(i,k){
+  var key=i+k; _soOfcRowN[key]=(_soOfcRowN[key]||0)+1;
+  var c=document.getElementById('so-o'+i+'-'+k); if(!c) return null;
+  c.insertAdjacentHTML('beforeend', _soOfcRowHtml(i,k,_soOfcRowN[key]));
+  return _soOfcRowN[key];
+}
 function _soOfficeSupportHtml(i){
-  var st='padding:8px;border:1.5px solid #e5e7eb;border-radius:8px;font-size:15px;min-height:44px;box-sizing:border-box;';
-  var ta='width:100%;min-height:70px;padding:8px;border:1.5px solid #e5e7eb;border-radius:8px;font-size:14px;font-family:inherit;box-sizing:border-box;';
   var id=function(k){ return 'f-so_office'+i+'_'+k; };
-  var lb=function(t){ return '<div style="font-size:12px;font-weight:700;color:#374151;margin:8px 0 3px;">'+t+'</div>'; };
+  var st=_SO_OFC_INP;
+  var lb=function(t){ return '<div style="font-size:12px;font-weight:700;color:#374151;margin:10px 0 4px;">'+t+'</div>'; };
+  var sec=function(k,t,btn){ return lb(t)+'<div id="so-o'+i+'-'+k+'"></div><button type="button" onclick="_soOfcAddRow('+i+',\''+k+'\')" style="font-size:13px;padding:6px 12px;border:1.5px dashed #6366f1;color:#4338ca;background:#fff;border-radius:8px;cursor:pointer;">＋ '+btn+'を追加</button>'; };
   return '<details id="'+id('sup')+'" style="margin-top:8px;border-top:1px dashed #d1d5db;padding-top:6px;"><summary style="cursor:pointer;font-size:13px;font-weight:700;color:#4338ca;">この事業所の支援体制（本店と違うときだけ入力）</summary>'
-    + '<div style="font-size:12px;color:#6b7280;line-height:1.6;margin:6px 0;">この事業所で支援する外国人の支援計画書に使います。空欄の項目は、本店（全体）の内容を使います。</div>'
+    + '<div style="font-size:12px;color:#6b7280;line-height:1.6;margin:6px 0;">この事業所で支援する外国人の支援計画書（1-17号）に使います。<b>名簿に1人でも入れると、この事業所は支援責任者・支援担当者・通訳者の名簿とも、ここの名簿で作ります。</b>本店と同じなら何も入れなくて大丈夫です（本店の名簿を使います）。</div>'
     + lb('支援責任者')
     + '<div style="display:flex;flex-wrap:wrap;gap:6px;">'
     + '<input type="text" id="'+id('mgrName')+'" placeholder="氏名" style="flex:1 1 45%;min-width:140px;'+st+'">'
     + '<input type="text" id="'+id('mgrKana')+'" placeholder="ふりがな" style="flex:1 1 45%;min-width:140px;'+st+'">'
     + '<input type="text" id="'+id('mgrTitle')+'" placeholder="役職" style="flex:1 1 45%;min-width:140px;'+st+'">'
-    + '<input type="text" id="'+id('mgrNameEn')+'" placeholder="氏名（英語）" style="flex:1 1 45%;min-width:140px;'+st+'">'
-    + '<input type="text" id="'+id('mgrTitleEn')+'" placeholder="役職（英語）" style="flex:1 1 100%;'+st+'">'
-    + '<input type="text" inputmode="numeric" id="'+id('supporterCount')+'" placeholder="支援を行っている外国人数（人）" style="flex:1 1 45%;min-width:140px;'+st+'">'
-    + '<input type="text" inputmode="numeric" id="'+id('supportStaffCount')+'" placeholder="支援担当者数（人）" style="flex:1 1 45%;min-width:140px;'+st+'">'
+    + '<input type="text" id="'+id('mgrNameEn')+'" placeholder="🌐 氏名（英語）" style="flex:1 1 45%;min-width:140px;'+st+'">'
+    + '<input type="text" id="'+id('mgrTitleEn')+'" placeholder="🌐 役職（英語）" style="flex:1 1 100%;'+st+'">'
+    + '<input type="text" inputmode="numeric" id="'+id('supporterCount')+'" placeholder="この事業所で支援している外国人数（人）" style="flex:1 1 45%;min-width:140px;'+st+'">'
+    + '<input type="text" inputmode="numeric" id="'+id('supportStaffCount')+'" placeholder="この事業所の支援担当者数（人）" style="flex:1 1 45%;min-width:140px;'+st+'">'
     + '</div>'
-    + lb('支援責任者の名簿（1行に1人：氏名／役職）')
-    + '<textarea id="'+id('lstMgr')+'" placeholder="上別府 勲／関西支店長" style="'+ta+'"></textarea>'
-    + lb('支援担当者の名簿（1行に1人：氏名／役職／電話）')
-    + '<textarea id="'+id('lstStaff')+'" placeholder="レー ティ チー／課長代理／080-0000-0000" style="'+ta+'"></textarea>'
-    + lb('通訳者の名簿（1行に1人：氏名／言語）')
-    + '<textarea id="'+id('lstInterp')+'" placeholder="レー ティ チー／ベトナム語" style="'+ta+'"></textarea>'
+    + sec('m','支援責任者名簿','支援責任者')
+    + sec('s','支援担当者名簿','支援担当者')
+    + sec('t','通訳者名簿','通訳者')
     + '</details>';
 }
 function _soOfficeSupportRead(i, o){
@@ -2143,15 +2167,20 @@ function _soOfficeSupportRead(i, o){
   put('supportManagerName', v('mgrName')); put('supportManagerKana', v('mgrKana')); put('supportManagerTitle', v('mgrTitle'));
   put('supportManagerNameEn', v('mgrNameEn')); put('supportManagerTitleEn', v('mgrTitleEn'));
   put('supporterCount', v('supporterCount')); put('supportStaffCount', v('supportStaffCount'));
-  var rows=function(k){ return v(k).split(/\n/).map(function(l){ return l.split(/[／\/]/).map(function(x){ return x.trim(); }); }).filter(function(a){ return a[0]; }); };
+  var rv=function(k,j,f){ var e=document.getElementById('f-so_o'+i+k+j+'_'+f); return e?String(e.value||'').trim():''; };
+  var rows=function(k){ var out=[]; document.querySelectorAll('#so-o'+i+'-'+k+' .so-o-row').forEach(function(r){ out.push(r.getAttribute('data-j')); }); return out; };
   var att={};
-  var m=rows('lstMgr').map(function(a){ return {name:a[0], title:a[1]||''}; }); if(m.length) att.support_managers=m;
-  var sf=rows('lstStaff').map(function(a){ return {name:a[0], title:a[1]||'', tel:a[2]||''}; }); if(sf.length) att.support_staff=sf;
-  var it=rows('lstInterp').map(function(a){
-    var lang=a.slice(1).join('・'), codes=[];
-    _SO_OFC_LANG.forEach(function(x){ if(x[1].test(lang)) codes.push(x[0]); });
-    return {name:a[0], language_codes:codes, language_other:lang};
-  }); if(it.length) att.interpreters=it;
+  var m=rows('m').map(function(j){ return {name:rv('m',j,'name'), title:rv('m',j,'title'), name_en:rv('m',j,'nameEn'), title_en:rv('m',j,'titleEn')}; }).filter(function(p){ return p.name; });
+  if(m.length) att.support_managers=m;
+  var sf=rows('s').map(function(j){ return {name:rv('s',j,'name'), title:rv('s',j,'title'), name_en:rv('s',j,'nameEn'), title_en:rv('s',j,'titleEn'), tel:rv('s',j,'tel')}; }).filter(function(p){ return p.name; });
+  if(sf.length) att.support_staff=sf;
+  var it=rows('t').map(function(j){
+    var codes=[]; document.querySelectorAll('.so-o'+i+'t'+j+'-lang:checked').forEach(function(cb){ codes.push(cb.value); });
+    var other=rv('t',j,'langOther');
+    if(other) _SO_OFC_LANG.forEach(function(x){ if(x[1].test(other) && codes.indexOf(x[0])<0) codes.push(x[0]); });
+    var p={name:rv('t',j,'name'), kana:rv('t',j,'kana'), language_codes:codes}; if(other) p.language_other=other; return p;
+  }).filter(function(p){ return p.name; });
+  if(it.length) att.interpreters=it;
   if(Object.keys(att).length) o.attachments=att;
   return o;
 }
@@ -2163,10 +2192,17 @@ function _soOfficeSupportFill(i, of){
   set('mgrNameEn', of.supportManagerNameEn||of.supportManagerEn); set('mgrTitleEn', of.supportManagerTitleEn);
   set('supporterCount', of.supporterCount); set('supportStaffCount', of.supportStaffCount);
   var a=(of.attachments && typeof of.attachments==='object') ? of.attachments : {};
-  var L=function(l, f){ return (Array.isArray(l)?l:[]).filter(function(p){ return p && p.name; }).map(f).join('\n'); };
-  set('lstMgr', L(a.support_managers, function(p){ return [p.name, p.title||''].join('／').replace(/／$/,''); }));
-  set('lstStaff', L(a.support_staff, function(p){ return [p.name, p.title||'', p.tel||''].join('／').replace(/(／)+$/,''); }));
-  set('lstInterp', L(a.interpreters, function(p){ return [p.name, p.language_other||(Array.isArray(p.language_codes)?p.language_codes.join('・'):'')].join('／').replace(/／$/,''); }));
+  var fill=function(k,list,map){
+    var c=document.getElementById('so-o'+i+'-'+k); if(!c) return; c.innerHTML=''; _soOfcRowN[i+k]=0;
+    (Array.isArray(list)?list:[]).filter(function(p){ return p && p.name; }).forEach(function(p){
+      var j=_soOfcAddRow(i,k);
+      Object.keys(map).forEach(function(f){ var e=document.getElementById('f-so_o'+i+k+j+'_'+f); if(e && p[map[f]]) e.value=p[map[f]]; });
+      if(k==='t') (Array.isArray(p.language_codes)?p.language_codes:[]).forEach(function(code){ var cb=document.querySelector('.so-o'+i+'t'+j+'-lang[value="'+code+'"]'); if(cb) cb.checked=true; });
+    });
+  };
+  fill('m', a.support_managers, {name:'name', title:'title', nameEn:'name_en', titleEn:'title_en'});
+  fill('s', a.support_staff, {name:'name', title:'title', nameEn:'name_en', titleEn:'title_en', tel:'tel'});
+  fill('t', a.interpreters, {name:'name', kana:'kana', langOther:'language_other'});
   var d=g('sup'); if(d && (of.supportManagerName||of.supportManager||of.supporterCount||of.supportStaffCount||Object.keys(a).length)) d.open=true;
 }
 function _soFormOfficeRow(i){
