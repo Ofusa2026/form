@@ -222,7 +222,8 @@ html { scroll-padding-top: 70px; scroll-padding-bottom: 200px; }
 </div>
 
 <script>
-var FORM_VERSION = 'ver.20261201.07'; // 技人国・特定活動46号の企業ヒアリング：「労働時間・休日」の欄と、雇用条件書の表示をなくした。
+var FORM_VERSION = 'ver.20261201.08'; // 技人国・特定活動46号の企業ヒアリング：作成責任者（氏名・役職）をなくし、「代表者」だけにした。
+// var FORM_VERSION = 'ver.20261201.07'; // 技人国・特定活動46号の企業ヒアリング：「労働時間・休日」の欄と、雇用条件書の表示をなくした。
 // var FORM_VERSION = 'ver.20261201.06'; // 技人国・特定活動46号の企業ヒアリング：賃金は「月給」だけに（給与形態・手当・社会保険・支払方法・締め日・支払日を削除）。
 // var FORM_VERSION = 'ver.20261201.05'; // 登録支援機関のヒアリング：事業所ごとに相談・緊急時の連絡先と対応時間（本店と違うときだけ）。
 // var FORM_VERSION = 'ver.20261201.04'; // 登録支援機関のヒアリング：通訳者の対応言語にシンハラ語・モンゴル語・タガログ語を追加。
@@ -6348,7 +6349,7 @@ function buildCompanyGijinkokuForm() {
     '</div>' +
   '</div>' +
 
-  '<div class="card"><div class="section-title">代表者・作成責任者</div>' +
+  '<div class="card"><div class="section-title">代表者</div>' +
     '<div class="grid2">' +
       field('f-coRepName','代表者氏名','text',true,'例: 山田 太郎') +
       field('f-coRepTitle','代表者役職','text',true,'例: 代表取締役') +
@@ -6368,10 +6369,7 @@ function buildCompanyGijinkokuForm() {
       field('f-gjRepResidenceCard','代表者 在留カード番号','text',true,'例: AB12345678CD') +
       field('f-gjRepNameEnForeign','代表者 氏名（英語表記）','text',true,'例: NGUYEN VAN A') +
     '</div>' +
-    '<div class="grid2">' +
-      field('f-coAuthorName','作成責任者氏名','text',true,'例: 佐藤 花子') +
-      field('f-coAuthorTitle','作成責任者役職','text',true,'例: 人事部長') +
-    '</div>' +
+    // ver.20261201.08: 技人国は作成責任者を聞かない（代表者だけ）
   '</div>' +
 
   '<div class="card"><div class="section-title">配属部署・職務内容</div>' +
@@ -7347,7 +7345,7 @@ function collectData() {
       officeName: val('f-officeName'), officeAddress: val('f-officeAddress'), officeTel: val('f-officeTel'),
       repName: val('f-coRepName'), repTitle: val('f-coRepTitle'),
       repNameEn: val('f-coRepNameEn'), repTitleEn: val('f-coRepTitleEn'),
-      authorName: val('f-coAuthorName'), authorTitle: val('f-coAuthorTitle'),
+      // ver.20261201.08: 作成責任者は聞かないので送らない
       // 技人国：配属・職務内容
       dept: val('f-gjDept'), position: val('f-gjPosition'), supervisor: val('f-gjSupervisor'),
       jobType: val('f-gjJobType'), jobDescription: val('f-gjJobDesc'),
