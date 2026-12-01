@@ -222,7 +222,8 @@ html { scroll-padding-top: 70px; scroll-padding-bottom: 200px; }
 </div>
 
 <script>
-var FORM_VERSION = 'ver.20261201.06'; // 技人国・特定活動46号の企業ヒアリング：賃金は「月給」だけに（給与形態・手当・社会保険・支払方法・締め日・支払日を削除）。
+var FORM_VERSION = 'ver.20261201.07'; // 技人国・特定活動46号の企業ヒアリング：「労働時間・休日」の欄と、雇用条件書の表示をなくした。
+// var FORM_VERSION = 'ver.20261201.06'; // 技人国・特定活動46号の企業ヒアリング：賃金は「月給」だけに（給与形態・手当・社会保険・支払方法・締め日・支払日を削除）。
 // var FORM_VERSION = 'ver.20261201.05'; // 登録支援機関のヒアリング：事業所ごとに相談・緊急時の連絡先と対応時間（本店と違うときだけ）。
 // var FORM_VERSION = 'ver.20261201.04'; // 登録支援機関のヒアリング：通訳者の対応言語にシンハラ語・モンゴル語・タガログ語を追加。
 // var FORM_VERSION = 'ver.20261201.03'; // 登録支援機関のヒアリング：事業所ごとの名簿を本店と同じ入力欄に（英語の氏名・役職、通訳者のふりがな・対応言語のチェック）。
@@ -6419,49 +6420,7 @@ function buildCompanyGijinkokuForm() {
     field('f-contractRenewal','契約更新の有無','select',true,'',null,['','期間の定めなし','更新する場合があり得る','更新しない','自動更新']) +
   '</div>' +
 
-  '<div class="card"><div class="section-title">労働時間・休日</div>' +
-    '<div class="sub-label">【所定労働時間】</div>' +
-    '<div class="grid2">' +
-      field('f-startTime','始業時刻','time',true,'') +
-      field('f-endTime','終業時刻','time',true,'') +
-    '</div>' +
-    '<div class="grid2">' +
-      field('f-breakTime','休憩時間（分）','number',true,'例: 60') +
-      field('f-dailyHours','1日所定労働時間（時間）','number',true,'例: 8') +
-    '</div>' +
-    '<div class="grid2">' +
-      field('f-weeklyDays','週所定労働日数','number',true,'例: 5') +
-      field('f-weeklyH','週所定労働時間','number',true,'例: 40') +
-    '</div>' +
-    '<div class="sub-label">【休日】</div>' +
-    field('f-holidayType','休日の種類','select',true,'',null,['','定例日','非定例日','定例日＋非定例日']) +
-    '<div id="holiday-fixed-area" style="display:none;">' +
-    '<div class="grid2">' +
-      field('f-fixedHolidayMon','月曜日','select',true,'',null,['','休み','出勤']) +
-      field('f-fixedHolidayTue','火曜日','select',true,'',null,['','休み','出勤']) +
-    '</div>' +
-    '<div class="grid2">' +
-      field('f-fixedHolidayWed','水曜日','select',true,'',null,['','休み','出勤']) +
-      field('f-fixedHolidayThu','木曜日','select',true,'',null,['','休み','出勤']) +
-    '</div>' +
-    '<div class="grid2">' +
-      field('f-fixedHolidayFri','金曜日','select',true,'',null,['','休み','出勤']) +
-      field('f-fixedHolidaySat','土曜日','select',true,'',null,['','休み','出勤']) +
-    '</div>' +
-    '<div class="grid2">' +
-      field('f-fixedHolidaySun','日曜日','select',true,'',null,['','休み','出勤']) +
-      field('f-fixedHolidayHol','祝日','select',true,'',null,['','休み','出勤']) +
-    '</div>' +
-    '</div>' +
-    '<div id="holiday-nonreg-area" style="display:none;">' +
-    '<div class="grid2">' +
-      field('f-nonRegWeeklyDays','週あたりの休日日数','number',true,'例: 2') +
-      field('f-nonRegMonthlyDays','月あたりの休日日数','number',true,'例: 8') +
-    '</div>' +
-    '</div>' +
-    field('f-otherHoliday','その他休日（夏季・年末年始等）','text',false,'例: GW・夏季・年末年始') +
-  '</div>' +
-
+  // ver.20261201.07: 技人国は「労働時間・休日」を聞かない（始業・終業・休憩・所定労働・休日を削除）
   '<div class="card"><div class="section-title">報酬の同等性</div>' +
     '<div style="font-size:11px;color:#9ca3af;margin-bottom:10px;">日本人が従事する場合に受ける報酬と同等額以上であることの確認（審査で重視されます）。</div>' +
     field('f-gjCompExists','同種の業務を行う日本人従業員の有無','select',true,'',null,['','いる','いない']) +
@@ -7404,17 +7363,7 @@ function collectData() {
       salaryType: val('f-salaryMonthly') ? '月給' : '', salaryMonthly: val('f-salaryMonthly'),
       contractStart: val('f-contractStart'), contractEnd: val('f-contractEnd'), contractRenewal: val('f-contractRenewal'),
       contractTermFlg: val('f-gjContractTermFlg'),
-      // 労働時間・休日
-      startTime: val('f-startTime'), endTime: val('f-endTime'),
-      breakTime: val('f-breakTime'), dailyHours: val('f-dailyHours'),
-      weeklyDays: val('f-weeklyDays'), weeklyH: val('f-weeklyH'),
-      holidayType: val('f-holidayType'),
-      fixedHolidayMon: val('f-fixedHolidayMon'), fixedHolidayTue: val('f-fixedHolidayTue'),
-      fixedHolidayWed: val('f-fixedHolidayWed'), fixedHolidayThu: val('f-fixedHolidayThu'),
-      fixedHolidayFri: val('f-fixedHolidayFri'), fixedHolidaySat: val('f-fixedHolidaySat'),
-      fixedHolidaySun: val('f-fixedHolidaySun'), fixedHolidayHol: val('f-fixedHolidayHol'),
-      nonRegWeeklyDays: val('f-nonRegWeeklyDays'), nonRegMonthlyDays: val('f-nonRegMonthlyDays'),
-      otherHoliday: val('f-otherHoliday'),
+      // ver.20261201.07: 労働時間・休日は聞かないので送らない
       // 報酬の同等性
       jpCompExists: val('f-gjCompExists'),
       jpCompExp: val('f-jpCompExp'), jpCompJobDesc: val('f-jpCompJobDesc'), jpCompSalary: val('f-jpCompSalary'),
@@ -9312,6 +9261,7 @@ function prefillForm(resp) {
 // ver.20261121.01: 雇用条件を入力すると、その場で雇用条件書の形で見せる（パソコンは右に常に表示／スマホは「雇用条件書で見る」で下から開く）。送信する前にも雇用条件書を出して確認してもらう
 (function(){
   if (typeof _isCompanyForm === 'undefined' || !_isCompanyForm) return;
+  if (type === 'company_gijinkoku' || type === 'company_designated46') return;   // ver.20261201.07: 技人国・46号は雇用条件書の表示を出さない
   if ((typeof formPart !== 'undefined' && formPart) || (typeof formPart3 !== 'undefined' && formPart3) || (typeof formPartKg !== 'undefined' && formPartKg) || (typeof formPartNg !== 'undefined' && formPartNg)) return;   // 企業情報だけ・③だけ・介護だけ・農業だけのリンクでは出さない
   window._p16Active = function(){ return !!document.getElementById('f-salaryMonthly'); };
   var $ = function(id){ return document.getElementById(id); };
