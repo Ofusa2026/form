@@ -222,7 +222,8 @@ html { scroll-padding-top: 70px; scroll-padding-bottom: 200px; }
 </div>
 
 <script>
-var FORM_VERSION = 'ver.20261201.13'; // 登録支援機関ヒアリング：案シス・O-Linkで「本店と同じ」を外した事業所の項目は外した状態で開き、外した項目を送る。／ver.20261201.12: 登録支援機関ヒアリング：事業所の名簿は「本店と同じ」を外した名簿だけ送る（本店の名簿を写さない）。／ver.20261201.11: 技人国・特定活動46号の企業ヒアリング：関連する項目を同じ枠にまとめた（所在地→企業基本情報、カテゴリー判定＋書類アップロード、事業所・店舗・派遣→就業場所、雇用条件＋報酬の同等性）。
+var FORM_VERSION = 'ver.20261201.14'; // 技人国・特定活動46号の企業ヒアリングを入力しやすく：案シスの会社情報を入れて開く・郵便番号→住所・無期なら契約更新を聞かない・金額の読み（＝○万円）・職種その他の職種名・単純作業は選んでから内容。途中保存／修正で技人国だけの23欄が戻らなかったのを直した。
+// var FORM_VERSION = 'ver.20261201.13'; // 登録支援機関ヒアリング：案シス・O-Linkで「本店と同じ」を外した事業所の項目は外した状態で開き、外した項目を送る。／ver.20261201.12: 登録支援機関ヒアリング：事業所の名簿は「本店と同じ」を外した名簿だけ送る（本店の名簿を写さない）。／ver.20261201.11: 技人国・特定活動46号の企業ヒアリング：関連する項目を同じ枠にまとめた（所在地→企業基本情報、カテゴリー判定＋書類アップロード、事業所・店舗・派遣→就業場所、雇用条件＋報酬の同等性）。
 // var FORM_VERSION = 'ver.20261201.10'; // 登録支援機関のヒアリング：事業所の支援体制に、項目ごとの「本店と同じ」（チェックを外した項目だけ入力）。
 // var FORM_VERSION = 'ver.20261201.09'; // 登録支援機関のヒアリング：支援を行う事業所が複数あれば、「支援体制」「担当者・その他」の上の事業所タブで選んで入力。
 // var FORM_VERSION = 'ver.20261201.08'; // 技人国・特定活動46号の企業ヒアリング：作成責任者（氏名・役職）をなくし、「代表者」だけにした。
@@ -3269,7 +3270,7 @@ function field(id, label, inputType, required, placeholder, transKey, options) {
   h += '<label>' + label + (required ? '<span class="req">*</span>' : '') + '</label>';
   if (transKey) h += '<div class="trans" data-key="' + transKey + '"></div>';
   if (inputType === 'select') {
-    var _onchange = (id === 'f-nationality') ? ' onchange="toggleNationalityOther(this.value)"' : (id === 'f-flexFlg') ? ' onchange="toggleFlexType(this.value)"' : (id === 'f-holidayType') ? ' onchange="toggleHolidayType(this.value)"' : (id === 'f-gjHasStore') ? ' onchange="toggleStoreBlock(this.value)"' : (id === 'f-gjHaken') ? ' onchange="toggleHakenBlock(this.value)"' : (id === 'f-gjCompExists') ? ' onchange="toggleGjComp(this.value)"' : (id === 'f-gjContractTermFlg') ? ' onchange="toggleGjContractTerm(this.value)"' : '';
+    var _onchange = (id === 'f-gjJobType') ? ' onchange="_gjJobTypeToggle(this.value)"' : (id === 'f-gjSimpleWorkFlg') ? ' onchange="_gjSimpleWorkToggle(this.value)"' : (id === 'f-nationality') ? ' onchange="toggleNationalityOther(this.value)"' : (id === 'f-flexFlg') ? ' onchange="toggleFlexType(this.value)"' : (id === 'f-holidayType') ? ' onchange="toggleHolidayType(this.value)"' : (id === 'f-gjHasStore') ? ' onchange="toggleStoreBlock(this.value)"' : (id === 'f-gjHaken') ? ' onchange="toggleHakenBlock(this.value)"' : (id === 'f-gjCompExists') ? ' onchange="toggleGjComp(this.value)"' : (id === 'f-gjContractTermFlg') ? ' onchange="toggleGjContractTerm(this.value)"' : '';
     h += '<select id="' + id + '"' + _onchange + '>';
     (options||[]).forEach(function(o) {
       h += '<option value="' + o + '">' + (o === '' ? '---' : o) + '</option>';
@@ -6420,6 +6421,14 @@ function buildCompanyGijinkokuForm() {
     '</div>' +
     field('f-coTrainees','技能実習生数','number',true,'例: 0') +
     '<div class="sub-label">【本社所在地】</div>' +
+    // ver.20261201.14: 郵便番号を入れると都道府県・市区町村が自動で入る（特定技能の企業フォームと同じ欄）
+    '<div class="field"><label>郵便番号<span class="req">*</span></label>' +
+      '<div style="display:flex;gap:8px;align-items:center;">' +
+        '<input type="text" id="f-coZip" placeholder="例: 160-0022" style="flex:1;" oninput="coZipAutoFill(this.value)" inputmode="numeric">' +
+        '<button type="button" onclick="coZipAutoFill(document.getElementById(\'f-coZip\').value, true)" style="white-space:nowrap;padding:10px 14px;background:#3b82f6;color:white;border:none;border-radius:8px;font-size:13px;font-weight:700;cursor:pointer;">🔍 住所を自動入力</button>' +
+      '</div>' +
+      '<div id="co-zip-msg" style="font-size:11px;margin-top:4px;"></div>' +
+    '</div>' +
     '<div class="grid2">' +
       field('f-coPref','都道府県','text',true,'例: 東京都') +
       field('f-coCity','市区町村','text',true,'例: 新宿区') +
@@ -6485,10 +6494,12 @@ function buildCompanyGijinkokuForm() {
     '</div>' +
     field('f-gjSupervisor','直属の上司（指揮命令者）','text',true,'例: 開発部長 鈴木 一郎') +
     field('f-gjJobType','職種','select',true,'',null,['','システムエンジニア・プログラマー','翻訳・通訳','海外業務・貿易','営業','マーケティング・企画','経理・総務','設計・技術開発','デザイナー','語学教師','その他']) +
+    '<div id="gjJobTypeOtherWrap" style="display:none;">' + field('f-gjJobTypeOther','職種名（その他を選んだとき）','text',true,'例: 通訳案内') + '</div>' +   // ver.20261201.14
     field('f-gjJobDesc','業務内容の詳細（具体的な作業を箇条書きで）','textarea',true,'例: ・自社Webシステムの設計/開発\n・要件定義および顧客折衝\n・保守運用') +
     field('f-gjMajorRelation','必要な専門知識・技術（大学等での専攻・学んだ内容との関連性）','textarea',true,'例: 大学の情報工学専攻で学んだプログラミング/データベース設計の知識を、自社システム開発に直接活用する') +
     field('f-gjLangSkill','使用する語学・スキル','text',true,'例: 英語（対外折衝）、中国語（現地法人との連絡）') +
-    field('f-gjSimpleWork','単純作業の有無・割合','text',true,'例: なし（専門業務が中心）') +
+    field('f-gjSimpleWorkFlg','単純作業の有無','select',true,'',null,['','なし','あり']) +   // ver.20261201.14
+    '<div id="gjSimpleWorkWrap" style="display:none;">' + field('f-gjSimpleWork','単純作業の内容と割合','text',true,'例: 商品の梱包（業務全体の1割程度）') + '</div>' +
   '</div>' +
 
   '<div class="card"><div class="section-title">就業場所</div>' +
@@ -6531,7 +6542,7 @@ function buildCompanyGijinkokuForm() {
       field('f-contractStart','契約開始日','date',true,'') +
       '<div id="gjContractEndWrap" style="display:none;">' + field('f-contractEnd','契約終了日','date',true,'') + '</div>' +
     '</div>' +
-    field('f-contractRenewal','契約更新の有無','select',true,'',null,['','期間の定めなし','更新する場合があり得る','更新しない','自動更新']) +
+    '<div id="gjRenewalWrap" style="display:none;">' + field('f-contractRenewal','契約更新の有無','select',true,'',null,['','期間の定めなし','更新する場合があり得る','更新しない','自動更新']) + '</div>' +   // ver.20261201.14: 無期なら聞かない
     // ver.20261201.06: 賃金は「月給」だけ聞く（給与形態・手当・社会保険・支払方法・締め日・支払日は聞かない）
     '<div class="sub-label">【給与】</div>' +
     field('f-salaryMonthly','月給（円）','number',true,'例: 250000') +
@@ -6922,6 +6933,89 @@ function toggleGjContractTerm(v) {
   var w = document.getElementById('gjContractEndWrap');
   if (w) w.style.display = (v === '定めあり（有期）') ? 'block' : 'none';
   if (v !== '定めあり（有期）') { var e = document.getElementById('f-contractEnd'); if (e) e.value = ''; }
+  // ver.20261201.14: 契約更新の有無は有期のときだけ聞く。無期なら「期間の定めなし」を入れておく
+  var rw = document.getElementById('gjRenewalWrap'), rn = document.getElementById('f-contractRenewal');
+  if (rw) rw.style.display = (v === '定めあり（有期）') ? 'block' : 'none';
+  if (rw && rn) {
+    if (v === '定めなし（無期）') rn.value = '期間の定めなし';
+    else if (rn.value === '期間の定めなし') rn.value = '';
+    for (var i = 0; i < rn.options.length; i++) if (rn.options[i].value === '期間の定めなし') rn.options[i].hidden = (v === '定めあり（有期）');
+  }
+  try { _updateReqRemain(); } catch(_) {}
+}
+// ver.20261201.14: 技人国・46号の企業ヒアリングを入力しやすく（職種その他・単純作業・金額の読み・途中保存の復元）
+function _gjIsForm(){ return (typeof type !== 'undefined') && (type === 'company_gijinkoku' || type === 'company_designated46'); }
+function _gjJobTypeToggle(v) {
+  var w = document.getElementById('gjJobTypeOtherWrap'); if (!w) return;
+  w.style.display = (v === 'その他') ? 'block' : 'none';
+  if (v !== 'その他') { var o = document.getElementById('f-gjJobTypeOther'); if (o) o.value = ''; }
+  try { _updateReqRemain(); } catch(_) {}
+}
+function _gjSimpleWorkToggle(v) {
+  var w = document.getElementById('gjSimpleWorkWrap'); if (!w) return;
+  w.style.display = (v === 'あり') ? 'block' : 'none';
+  if (v !== 'あり') { var o = document.getElementById('f-gjSimpleWork'); if (o) o.value = ''; }
+  try { _updateReqRemain(); } catch(_) {}
+}
+// 金額の読み（例: 120000000 → ＝ 1億2,000万円）
+var _GJ_YEN_IDS = ['f-coCapital','f-coAnnualSales','f-salaryMonthly','f-jpCompSalary','f-hakenCapital','f-hakenAnnualSales'];
+function _gjYenText(v) {
+  var t = String(v == null ? '' : v).replace(/[０-９]/g, function(c){ return String.fromCharCode(c.charCodeAt(0) - 0xFEE0); }).replace(/[,，\s円]/g, '');
+  if (!/^\d+$/.test(t)) return '';
+  var n = Number(t); if (!n) return '';
+  var oku = Math.floor(n / 100000000), man = Math.floor((n % 100000000) / 10000), yen = n % 10000, out = '';
+  if (oku) out += oku.toLocaleString('ja-JP') + '億';
+  if (man) out += man.toLocaleString('ja-JP') + '万';
+  if (yen) out += yen.toLocaleString('ja-JP');
+  return '＝ ' + out + '円';
+}
+function _gjYenHint(id) {
+  var el = document.getElementById(id); if (!el) return;
+  var box = el.closest ? el.closest('.field') : null; if (!box) return;
+  var h = document.getElementById(id + '-yen');
+  if (!h) { h = document.createElement('div'); h.id = id + '-yen'; h.style.cssText = 'font-size:12px;font-weight:700;color:#2563eb;margin-top:4px;min-height:0;'; box.appendChild(h); }
+  h.textContent = _gjYenText(el.value);
+}
+document.addEventListener('input', function(e){
+  var t = e.target; if (!t || !t.id || !_gjIsForm()) return;
+  if (_GJ_YEN_IDS.indexOf(t.id) >= 0) _gjYenHint(t.id);
+});
+// 途中保存・送信済みの回答を戻す前：技人国だけの項目を入力欄に結びつける／店舗の行を足しておく
+function _gjBeforePrefill(resp, keyToId) {
+  if (!_gjIsForm() || !resp) return;
+  var m = { homepage:'f-coHomepage', established:'f-gjEstablished', businessDesc:'f-gjBusiness',
+    dept:'f-gjDept', position:'f-gjPosition', supervisor:'f-gjSupervisor', jobType:'f-gjJobType', jobDescription:'f-gjJobDesc',
+    majorRelation:'f-gjMajorRelation', langSkill:'f-gjLangSkill', hasStore:'f-gjHasStore', haken:'f-gjHaken',
+    employType:'f-gjEmployType', contractTermFlg:'f-gjContractTermFlg', jpCompExists:'f-gjCompExists', jpCompBasis:'f-gjCompBasis',
+    hireReason:'f-gjHireReason', expectation:'f-gjExpectation', remarks:'f-gjRemarks', listedCategory:'f-gjListedCategory',
+    simpleWork:'', salaryType:'' };
+  Object.keys(m).forEach(function(k){ keyToId[k] = m[k] || '__none__'; });
+  var mx = 0; Object.keys(resp).forEach(function(k){ var r = k.match(/^store(\d+)(Name|Address|Tel)$/); if (r && resp[k]) mx = Math.max(mx, +r[1]); });
+  if (typeof addStoreRow === 'function' && typeof _storeCount !== 'undefined') { var g = 0; while (_storeCount < Math.min(mx, _maxStore) && g++ < 30) addStoreRow(); }
+}
+// 戻したあと：カテゴリー判定・職種その他・単純作業・契約更新・金額の読みを合わせる
+function _gjAfterPrefill(resp) {
+  if (!_gjIsForm() || !resp) return;
+  var S = function(id, v){ var e = document.getElementById(id); if (e) e.value = v; };
+  if (resp.listedCategory && typeof GJ_CAT_VALUE !== 'undefined') {
+    var n = 0; Object.keys(GJ_CAT_VALUE).forEach(function(k){ if (GJ_CAT_VALUE[k] === resp.listedCategory) n = +k; });
+    var a = {1:['yes','',''], 2:['no','yes',''], 3:['no','no','yes'], 4:['no','no','no']}[n];
+    if (a) { S('f-gjCat1', a[0]); S('f-gjCat2', a[1]); S('f-gjCat3', a[2]); try { computeGjCategory(); } catch(_) {} }
+  }
+  var jt = String(resp.jobType || ''), jm = jt.match(/^その他（([\s\S]*)）$/);
+  if (jm) { S('f-gjJobType', 'その他'); S('f-gjJobTypeOther', jm[1]); }
+  _gjJobTypeToggle(val('f-gjJobType'));
+  if (jm) S('f-gjJobTypeOther', jm[1]);
+  var sw = String(resp.simpleWork || '').trim();
+  if (sw) {
+    var sm = sw.match(/^あり（([\s\S]*)）$/);
+    if (/^なし/.test(sw)) { S('f-gjSimpleWorkFlg', 'なし'); _gjSimpleWorkToggle('なし'); }
+    else { S('f-gjSimpleWorkFlg', 'あり'); _gjSimpleWorkToggle('あり'); S('f-gjSimpleWork', sm ? sm[1] : sw); }
+  } else { _gjSimpleWorkToggle(val('f-gjSimpleWorkFlg')); }
+  var rn = val('f-contractRenewal'); toggleGjContractTerm(val('f-gjContractTermFlg'));
+  if (val('f-gjContractTermFlg') === '定めあり（有期）' && rn && rn !== '期間の定めなし') S('f-contractRenewal', rn);
+  _GJ_YEN_IDS.forEach(_gjYenHint);
+  try { _updateReqRemain(); } catch(_) {}
 }
 function toggleHakenBlock(v) {
   var blk = document.getElementById('hakenBlock');
@@ -7456,6 +7550,7 @@ function collectData() {
       employees: val('f-coEmployees'), foreignEmployees: val('f-coForeignEmployees'),
       trainees: val('f-coTrainees'),
       listedCategory: val('f-gjListedCategory'), businessDesc: val('f-gjBusiness'),
+      zip: val('f-coZip'),   // ver.20261201.14
       pref: val('f-coPref'), city: val('f-coCity'),
       address: val('f-coAddress'), addressEn: val('f-coAddressEn'), tel: val('f-coTel'),
       officeName: val('f-officeName'), officeAddress: val('f-officeAddress'), officeTel: val('f-officeTel'),
@@ -7464,8 +7559,11 @@ function collectData() {
       // ver.20261201.08: 作成責任者は聞かないので送らない
       // 技人国：配属・職務内容
       dept: val('f-gjDept'), position: val('f-gjPosition'), supervisor: val('f-gjSupervisor'),
-      jobType: val('f-gjJobType'), jobDescription: val('f-gjJobDesc'),
-      majorRelation: val('f-gjMajorRelation'), langSkill: val('f-gjLangSkill'), simpleWork: val('f-gjSimpleWork'),
+      // ver.20261201.14: 職種「その他」は「その他（職種名）」、単純作業は「なし」／「あり（内容と割合）」で送る
+      jobType: (val('f-gjJobType') === 'その他' && val('f-gjJobTypeOther')) ? ('その他（' + val('f-gjJobTypeOther') + '）') : val('f-gjJobType'),
+      jobDescription: val('f-gjJobDesc'),
+      majorRelation: val('f-gjMajorRelation'), langSkill: val('f-gjLangSkill'),
+      simpleWork: val('f-gjSimpleWorkFlg') === 'あり' ? ('あり（' + val('f-gjSimpleWork') + '）') : val('f-gjSimpleWorkFlg'),
       // 雇用条件
       employType: val('f-gjEmployType'),
       // 派遣雇用
@@ -9026,6 +9124,26 @@ function confirmName(isMatch){
         })
         .catch(function(e){ console.error('company prefill fetch error (ignored):', e); })
         .then(_runSavedLoad);
+    } else if (type === 'company_gijinkoku' || type === 'company_designated46') {
+      // ver.20261201.14: 技人国・46号の企業ヒアリングは、案シスに登録済みの会社情報（会社名・法人番号・住所・代表者・規模など）を入れて開く。
+      //   そのあとに途中保存・送信済みの回答があれば重ねる（回答が優先）
+      callRpc('form_prefill_company', { p_case_id: caseId, p_form_type: type })
+        .then(function(r){ return r.ok ? r.json() : null; })
+        .then(function(m){
+          if (!m || !m.response || typeof m.response !== 'object') return;
+          var keep = ['name','nameKana','nameEn','corpNo','empInsNo','employees','foreignEmployees','trainees','capital','annualSales',
+                      'zip','pref','city','address','addressEn','tel','repName','repTitle','repNameEn','repTitleEn'];
+          var mr = {}; keep.forEach(function(k){ var v = m.response[k]; if (v !== null && v !== undefined && String(v) !== '') mr[k] = v; });
+          if (!Object.keys(mr).length) return;
+          try { prefillForm(mr); } catch(e){ console.error('gj master prefill error (ignored):', e); }
+          var infoEl = document.getElementById('infoBox');
+          if (infoEl) {
+            infoEl.innerHTML = '<span class="case-name">' + String(caseName || mr.name || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;') + '</span>📋 既にお伺いしている会社の情報は入力済みです。内容をご確認のうえ、変更があれば修正してください。';
+          }
+          try { _updateReqRemain(); } catch(_) {}
+        })
+        .catch(function(e){ console.error('gj master prefill fetch error (ignored):', e); })
+        .then(_runSavedLoad);
     } else {
       _runSavedLoad();
     }
@@ -9179,6 +9297,7 @@ function prefillForm(resp) {
     else if (resp.address && resp.address !== 'なし' && !resp.addressStatus) resp.addressStatus = 'あり';
   }
 
+  try { _gjBeforePrefill(resp, keyToId); } catch (_gjb) { console.error('gj prefill pre-step error (ignored):', _gjb); }   // ver.20261201.14
   Object.keys(resp).forEach(function(k) {
     try {
       var v = resp[k];
@@ -9205,6 +9324,7 @@ function prefillForm(resp) {
       console.error('prefill key=' + k + ' error (ignored):', eachErr);
     }
   });
+  try { _gjAfterPrefill(resp); } catch (_gja) { console.error('gj after prefill error (ignored):', _gja); }   // ver.20261201.14
   try { _hcAreaSync(false); } catch (_has) {}   // ver.20261120.04: 戻した「確保／未確保」をチェックに反映
   try { _hcfInit(); } catch (_hfi) {}   // ver.20261120.06: 戻した説明文から金額を読み戻す
   // ver.20261117.01: 農業の誓約書「今も続いている」
