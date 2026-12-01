@@ -222,7 +222,8 @@ html { scroll-padding-top: 70px; scroll-padding-bottom: 200px; }
 </div>
 
 <script>
-var FORM_VERSION = 'ver.20261201.08'; // 技人国・特定活動46号の企業ヒアリング：作成責任者（氏名・役職）をなくし、「代表者」だけにした。
+var FORM_VERSION = 'ver.20261201.09'; // 登録支援機関のヒアリング：支援を行う事業所が複数あれば、「支援体制」「担当者・その他」の上の事業所タブで選んで入力。
+// var FORM_VERSION = 'ver.20261201.08'; // 技人国・特定活動46号の企業ヒアリング：作成責任者（氏名・役職）をなくし、「代表者」だけにした。
 // var FORM_VERSION = 'ver.20261201.07'; // 技人国・特定活動46号の企業ヒアリング：「労働時間・休日」の欄と、雇用条件書の表示をなくした。
 // var FORM_VERSION = 'ver.20261201.06'; // 技人国・特定活動46号の企業ヒアリング：賃金は「月給」だけに（給与形態・手当・社会保険・支払方法・締め日・支払日を削除）。
 // var FORM_VERSION = 'ver.20261201.05'; // 登録支援機関のヒアリング：事業所ごとに相談・緊急時の連絡先と対応時間（本店と違うときだけ）。
@@ -2275,13 +2276,79 @@ function _soFormOfficeRow(i){
     + '<input type="text" id="f-so_office'+i+'_addr" placeholder="町名丁目番地号等" style="flex:1 1 100%;'+st+'">'
     + '<input type="text" id="f-so_office'+i+'_addrEn" placeholder="英語住所（任意）" style="flex:1 1 100%;'+st+'">'
     + '<input type="text" id="f-so_office'+i+'_tel" placeholder="電話番号" style="flex:1 1 45%;min-width:140px;'+st+'">'
-    + '</div>' + _soOfficeSupportHtml(i) + '</div>';   // ver.20261201.02: この事業所の支援体制
+    + '</div>' + '<div class="so-ofc-rowhint" style="margin-top:8px;font-size:12px;color:#4338ca;">この事業所の支援体制（支援責任者・名簿・連絡先・対応時間）は、「支援体制」「担当者・その他」の上にある事業所のタブで入力できます。</div>' + _soOfficeSupportHtml(i) + '</div>';   // ver.20261201.02〜ver.20261201.09: この事業所の支援体制
 }
 function _soFormAddOffice(){
   _soOfficeCount++;
   var c = document.getElementById('so-office-container');
   if (c) c.insertAdjacentHTML('beforeend', _soFormOfficeRow(_soOfficeCount));
+  try{ _soOfcTabsSync(); }catch(_e){}   // ver.20261201.09
 }
+/* ver.20261201.09: 支援を行う事業所が複数あれば、「支援体制」「担当者・その他」の上に［本店（共通）］［事業所］…のタブを出し、
+   事業所を選ぶとその事業所の支援体制（支援責任者・人数・連絡先・対応時間・名簿）だけを表示して入力する。
+   入力欄は各事業所の行で作ったもの（id は f-so_office{i}_…）をそのまま使い、表示する場所だけ移す（送信・下書き・前回の回答の読み込みはそのまま）。 */
+window._soOfcSel = -1;
+function _soOfcNorm(x){ return String(x||'').replace(/[\s　]/g,''); }
+function _soOfcList(){
+  var orgNm=_soOfcNorm((document.getElementById('f-so_name')||{}).value), orgZip=String((document.getElementById('f-so_zip')||{}).value||'').replace(/\D/g,'');
+  var out=[];
+  document.querySelectorAll('#so-office-container .so-office-row').forEach(function(r){
+    var i=r.getAttribute('data-sooidx'), nm=String((document.getElementById('f-so_office'+i+'_name')||{}).value||'').trim();
+    var zp=String((document.getElementById('f-so_office'+i+'_zip')||{}).value||'').replace(/\D/g,'');
+    if(!nm) return;
+    if((orgNm && _soOfcNorm(nm)===orgNm) || (orgZip && zp && zp===orgZip)) return;   // 本店と同じ事業所は「本店（共通）」のタブで入力
+    out.push({i:i, name:nm, city:String((document.getElementById('f-so_office'+i+'_city')||{}).value||'').trim()});
+  });
+  return out;
+}
+function _soOfcTabsSync(){
+  var pool=document.getElementById('so-ofc-pool'); if(!pool) return;
+  var rowIdx={};
+  // 行の中にある入力欄を置き場へ（前回の回答を読み直して行を作り直したときは、古い入力欄を捨てる）
+  document.querySelectorAll('#so-office-container .so-office-row').forEach(function(r){
+    var i=r.getAttribute('data-sooidx'); rowIdx[i]=1;
+    var d=r.querySelector('details[id="f-so_office'+i+'_sup"]');
+    if(d){ document.querySelectorAll('[id="f-so_office'+i+'_sup"]').forEach(function(x){ if(x!==d) x.remove(); }); pool.appendChild(d); }
+  });
+  document.querySelectorAll('details[id^="f-so_office"][id$="_sup"]').forEach(function(d){ var m=d.id.match(/^f-so_office(\d+)_sup$/); if(m && !rowIdx[m[1]]) d.remove(); });
+  var list=_soOfcList();
+  if(!list.some(function(o){ return String(o.i)===String(window._soOfcSel); })) window._soOfcSel=-1;
+  var dupN={}; list.forEach(function(o){ dupN[o.name]=(dupN[o.name]||0)+1; });
+  document.querySelectorAll('.so-ofc-tabbar').forEach(function(bar){
+    if(!list.length){ bar.innerHTML=''; return; }
+    var tab=function(i,label,sub){ var on=String(i)===String(window._soOfcSel);
+      return '<button type="button" onclick="_soOfcSelect(\''+i+'\')" style="flex:1 1 140px;padding:9px 10px;border-radius:10px;cursor:pointer;font-weight:800;font-size:13px;line-height:1.3;border:2px solid '+(on?'#4f46e5':'#e5e7eb')+';background:'+(on?'#eef2ff':'#fff')+';color:'+(on?'#3730a3':'#6b7280')+';">'+label+'<span style="display:block;font-size:11px;font-weight:600;">'+sub+'</span></button>'; };
+    var h='<div style="font-size:12px;color:#4338ca;font-weight:700;margin:0 0 6px;">入力する事業所を選んでください（事業所ごとに支援体制が違う場合）</div><div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px;">';
+    h+=tab(-1,'本店（共通）','全事業所の基本');
+    list.forEach(function(o){ var lbl=String(o.name).replace(/[<>&"]/g,''); if(dupN[o.name]>1 && o.city) lbl+='（'+String(o.city).replace(/[<>&"]/g,'')+'）'; h+=tab(o.i,lbl,'本店と違うときだけ'); });
+    bar.innerHTML=h+'</div>';
+  });
+  _soOfcApply();
+}
+function _soOfcSelect(i){ window._soOfcSel=(String(i)==='-1')?-1:String(i); _soOfcTabsSync(); try{ window.scrollTo({top:0,behavior:'smooth'}); }catch(e){} }
+function _soOfcApply(){
+  var sel=window._soOfcSel, pool=document.getElementById('so-ofc-pool');
+  document.querySelectorAll('.so-step').forEach(function(step){
+    var n=step.getAttribute('data-sostep'), panel=document.getElementById('so-ofc-panel-'+n); if(!panel) return;
+    var cards=step.querySelectorAll(':scope > .card');
+    if(sel===-1){ cards.forEach(function(c){ c.style.display=''; }); panel.style.display='none'; return; }
+    cards.forEach(function(c){ c.style.display='none'; });
+    panel.style.display='';
+    if(String(step.style.display)!=='none'){
+      var d=document.getElementById('f-so_office'+sel+'_sup');
+      if(d && d.parentNode!==panel){ panel.innerHTML=''; panel.appendChild(d); }
+      if(d){ d.open=true; var sm=d.querySelector('summary'); if(sm) sm.style.display='none'; d.style.borderTop='none'; d.style.background='#fff'; d.style.borderRadius='14px'; d.style.padding='16px'; d.style.boxShadow='0 1px 3px rgba(15,23,42,.08)'; d.style.marginTop='0'; }
+      var nm=(_soOfcList().filter(function(o){ return String(o.i)===String(sel); })[0]||{}).name||'';
+      if(!panel.querySelector('.so-ofc-head')) panel.insertAdjacentHTML('afterbegin','<div class="so-ofc-head card" style="margin-bottom:10px;"></div>');
+      var hd=panel.querySelector('.so-ofc-head');
+      hd.innerHTML='<div class="section-title">🏢 '+String(nm).replace(/[<>&"]/g,'')+' の支援体制</div><div style="font-size:13px;color:#6b7280;line-height:1.7;">本店（共通）と違うところだけ入力してください。空欄は本店（共通）の内容を使います。<br>すべての事業所の入力が終わったら「本店（共通）」に戻って送信できます。</div>';
+      if(d) hd.parentNode.insertBefore(d, hd.nextSibling);
+    }
+  });
+  // 選んでいない事業所の入力欄は置き場へ戻す
+  document.querySelectorAll('.so-ofc-panel details[id$="_sup"]').forEach(function(d){ if(sel===-1 || d.id!=='f-so_office'+sel+'_sup'){ if(pool) pool.appendChild(d); } });
+}
+document.addEventListener('input', function(e){ try{ if(e.target && /^f-so_(office\d+_(name|zip|city)|name|zip)$/.test(e.target.id||'')){ clearTimeout(window._soOfcT); window._soOfcT=setTimeout(_soOfcTabsSync, 400); } }catch(_){} });
 var _SO_STEP_LABELS = ['基本情報','支援体制','担当者・その他'];
 // ver.20260822: ステップバーのラベルを動的に切替（家族滞在フォーム等で流用）
 var _ACTIVE_STEP_LABELS = _SO_STEP_LABELS;
@@ -2308,6 +2375,7 @@ function _soGoStep(n){
   var prev=document.getElementById('so-prev'), next=document.getElementById('so-next');
   if(prev) prev.style.visibility=(n>0)?'visible':'hidden';
   if(next) next.style.visibility=(n<steps.length-1)?'visible':'hidden';
+  try{ _soOfcTabsSync(); }catch(_e){}   // ver.20261201.09
   try{ window.scrollTo({top:0,behavior:'smooth'}); }catch(e){ try{window.scrollTo(0,0);}catch(_){} }
 }
 // ===== ver.20261009.01: 過去の支援計画書（参考様式第1-17号）のアップロード =====
@@ -2498,6 +2566,7 @@ function buildSupportOrgForm() {
   h += '</div>';
   // ステップ②支援体制
   h += '<div class="so-step" data-sostep="1" style="display:none;">';
+  h += '<div class="so-ofc-tabbar" data-ofcstep="1"></div><div class="so-ofc-panel" id="so-ofc-panel-1" style="display:none;"></div>';   // ver.20261201.09: 支援を行う事業所が複数あれば、タブで事業所を選んで入力
   h += '<div class="card"><div class="section-title">支援体制</div>';
   h += field('f-so_supportManagerName','支援責任者 氏名','text',(type==='support_org'),'例：山田 太郎','');
   h += field('f-so_supportManagerKana','支援責任者 氏名（ふりがな）','text',(type==='support_org'),'例：やまだ たろう','');
@@ -2586,6 +2655,7 @@ function buildSupportOrgForm() {
   h += '</div>';
   // ステップ③担当者・その他
   h += '<div class="so-step" data-sostep="2" style="display:none;">';
+  h += '<div class="so-ofc-tabbar" data-ofcstep="2"></div><div class="so-ofc-panel" id="so-ofc-panel-2" style="display:none;"></div>';   // ver.20261201.09: 支援を行う事業所が複数あれば、タブで事業所を選んで入力
   h += '<div class="card"><div class="section-title">支援担当者一覧</div>';
   h += '<div style="font-size:13px;color:#6b7280;margin-bottom:8px;">氏名・役職・英語表記をご入力ください。人数分「＋ 追加」で増やせます。</div>';
   h += '<div id="so-staff-container">' + _soFormStaffRow(0) + '</div>';
@@ -2594,6 +2664,7 @@ function buildSupportOrgForm() {
   h += '<div class="card"><div class="section-title">支援を行う事業所（本店以外にあれば）</div>';
   h += '<div style="font-size:13px;color:#6b7280;margin-bottom:8px;">本店以外に支援業務を行う事業所がある場合は「＋ 事業所を追加」で入力してください。無ければ空のままで構いません。</div>';
   h += '<div id="so-office-container"></div>';
+  h += '<div id="so-ofc-pool" style="display:none;"></div>';   // ver.20261201.09: 事業所ごとの支援体制の入力欄の置き場（タブで選んだときに表示）
   h += '<button type="button" onclick="_soFormAddOffice()" style="margin-top:4px;padding:10px 16px;background:#eff6ff;color:#2563eb;border:1.5px solid #2563eb;border-radius:8px;font-weight:700;cursor:pointer;font-size:14px;">＋ 事業所を追加</button>';
   h += '</div>';
   h += '<div class="card"><div class="section-title">職業紹介事業者（該当する場合のみ）</div>';
@@ -2974,6 +3045,7 @@ function _soFormPrefill(resp){
       });
     }
   }
+  try{ _soOfcTabsSync(); }catch(_e){}   // ver.20261201.09
 }
 
 // ===== フィールドHTML生成ヘルパー =====
@@ -8606,6 +8678,7 @@ function _updateReqRemain(){
 function _reqJumpFirst(){
   var f=_reqEmptyFields()[0]; if(!f) return;
   try { var _ss=f.closest && f.closest('.so-step'); if (_ss && _ss.style.display==='none' && typeof _soGoStep==='function') _soGoStep(+_ss.getAttribute('data-sostep')); } catch(e) {}
+  try { if (window._soOfcSel!==-1 && f.closest && f.closest('.card') && f.closest('.card').style.display==='none' && typeof _soOfcSelect==='function') _soOfcSelect(-1); } catch(e) {}   // ver.20261201.09: 事業所のタブを選んでいるときは本店（共通）に戻してから移動
   try { if (typeof _tkTabsOn !== 'undefined' && _tkTabsOn) { var _t=_tkPaneOf(f); if (_t >= 0 && _t !== _tkTabCur) _tkShowTab(_t, false); } } catch(e) {}
   try{ f.scrollIntoView({behavior:'smooth', block:'center'}); setTimeout(function(){ try{ f.focus(); }catch(e){} }, 400); }catch(e){}
 }
