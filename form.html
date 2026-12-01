@@ -222,7 +222,8 @@ html { scroll-padding-top: 70px; scroll-padding-bottom: 200px; }
 </div>
 
 <script>
-var FORM_VERSION = 'ver.20261201.01'; // 農業 11-1号（誓約事項３・雇用経験）を【分野別】農業タブへ（所属機関ごと）。前に聞いた会社は前回の回答を入れて確認だけ・URLの nogyo=skip で聞かない・農業だけのリンク（part=nogyo）・直近ヒアリング日（nogyoHearingDate）・過去5年以内／6か月以上のチェック
+var FORM_VERSION = 'ver.20261201.02'; // 登録支援機関のヒアリング：本店以外の事業所ごとに「この事業所の支援体制」（支援責任者・人数・名簿）を入力できるように。 2025年1月1日の質問に「申請で必要となることがあるので、お聞きしています。」を添えた ／ ver.20261126.02: 特定技能（1号・2号）の変更・更新に「2025年1月1日に日本に住んでいたか」＋都道府県・市区町村のプルダウン（はい／いいえだけ必須）を追加 ／ ver.20261126.01: 雇用条件書の確認画面：「更新の判断基準」は「更新する場合があり得る」のときだけ出す（自動的に更新する／更新しないで「未入力」が出て送信できなかった不具合）。チェックした判断基準が確認画面に出ない不具合も修正
+// var FORM_VERSION = 'ver.20261201.01'; // 農業 11-1号（誓約事項３・雇用経験）を【分野別】農業タブへ（所属機関ごと）。前に聞いた会社は前回の回答を入れて確認だけ・URLの nogyo=skip で聞かない・農業だけのリンク（part=nogyo）・直近ヒアリング日（nogyoHearingDate）・過去5年以内／6か月以上のチェック
 // var FORM_VERSION = 'ver.20261130.07'; // 介護タブの案内：常勤の意味（パート・短時間は含めない）、技能実習生・EPA候補者・留学生・特定技能は日本人等に入れない、数えるのはこの事業所だけ（運用要領に合わせる）。いない欄は0を入力
 // var FORM_VERSION = 'ver.20261130.06'; // 介護タブを付けるかは大房（案シス）の判断：URLの field=介護 か、会社の案件が介護だけのときだけ出す。介護と他の分野が混ざる会社に「今回介護はありますか？」と聞くのはやめた
 // var FORM_VERSION = 'ver.20261130.05'; // 介護タブ：URLに分野が無いとき、会社に介護の案件が1件でもあれば候補として出す（form_company_fields）。介護と他の分野の両方があるときは「今回、介護の事業所で働く方の申請はありますか？」を聞き、はいのときだけ人数を聞く（kgHas）
@@ -2108,6 +2109,66 @@ function _soOfficePrefSelect(i){
   h+='</select>';
   return h;
 }
+/* ver.20261201.02: 事業所ごとの支援体制（支援計画書 1-17号用）。本店と違うときだけ入力。
+   保存の形は O-Link・案シスと同じ（offices[i].supportManagerName… / supporterCount / supportStaffCount / attachments.{support_managers, support_staff, interpreters}）。 */
+var _SO_OFC_LANG=[['vi',/ベトナム|vietnam/i],['id',/インドネシア|indonesia/i],['zh',/中国|台湾|chinese|mandarin/i],['th',/タイ|thai/i],['ne',/ネパール|nepal/i],['km',/クメール|カンボジア|khmer|cambod/i],['my',/ミャンマー|ビルマ|myanmar|burm/i],['en',/英語|english/i],['si',/シンハラ|sinhal/i],['mn',/モンゴル|mongol/i],['tl',/タガログ|フィリピン|tagalog|filipino/i],['ko',/韓国|朝鮮|korean/i]];
+function _soOfficeSupportHtml(i){
+  var st='padding:8px;border:1.5px solid #e5e7eb;border-radius:8px;font-size:15px;min-height:44px;box-sizing:border-box;';
+  var ta='width:100%;min-height:70px;padding:8px;border:1.5px solid #e5e7eb;border-radius:8px;font-size:14px;font-family:inherit;box-sizing:border-box;';
+  var id=function(k){ return 'f-so_office'+i+'_'+k; };
+  var lb=function(t){ return '<div style="font-size:12px;font-weight:700;color:#374151;margin:8px 0 3px;">'+t+'</div>'; };
+  return '<details id="'+id('sup')+'" style="margin-top:8px;border-top:1px dashed #d1d5db;padding-top:6px;"><summary style="cursor:pointer;font-size:13px;font-weight:700;color:#4338ca;">この事業所の支援体制（本店と違うときだけ入力）</summary>'
+    + '<div style="font-size:12px;color:#6b7280;line-height:1.6;margin:6px 0;">この事業所で支援する外国人の支援計画書に使います。空欄の項目は、本店（全体）の内容を使います。</div>'
+    + lb('支援責任者')
+    + '<div style="display:flex;flex-wrap:wrap;gap:6px;">'
+    + '<input type="text" id="'+id('mgrName')+'" placeholder="氏名" style="flex:1 1 45%;min-width:140px;'+st+'">'
+    + '<input type="text" id="'+id('mgrKana')+'" placeholder="ふりがな" style="flex:1 1 45%;min-width:140px;'+st+'">'
+    + '<input type="text" id="'+id('mgrTitle')+'" placeholder="役職" style="flex:1 1 45%;min-width:140px;'+st+'">'
+    + '<input type="text" id="'+id('mgrNameEn')+'" placeholder="氏名（英語）" style="flex:1 1 45%;min-width:140px;'+st+'">'
+    + '<input type="text" id="'+id('mgrTitleEn')+'" placeholder="役職（英語）" style="flex:1 1 100%;'+st+'">'
+    + '<input type="text" inputmode="numeric" id="'+id('supporterCount')+'" placeholder="支援を行っている外国人数（人）" style="flex:1 1 45%;min-width:140px;'+st+'">'
+    + '<input type="text" inputmode="numeric" id="'+id('supportStaffCount')+'" placeholder="支援担当者数（人）" style="flex:1 1 45%;min-width:140px;'+st+'">'
+    + '</div>'
+    + lb('支援責任者の名簿（1行に1人：氏名／役職）')
+    + '<textarea id="'+id('lstMgr')+'" placeholder="上別府 勲／関西支店長" style="'+ta+'"></textarea>'
+    + lb('支援担当者の名簿（1行に1人：氏名／役職／電話）')
+    + '<textarea id="'+id('lstStaff')+'" placeholder="レー ティ チー／課長代理／080-0000-0000" style="'+ta+'"></textarea>'
+    + lb('通訳者の名簿（1行に1人：氏名／言語）')
+    + '<textarea id="'+id('lstInterp')+'" placeholder="レー ティ チー／ベトナム語" style="'+ta+'"></textarea>'
+    + '</details>';
+}
+function _soOfficeSupportRead(i, o){
+  var v=function(k){ var e=document.getElementById('f-so_office'+i+'_'+k); return e?String(e.value||'').trim():''; };
+  var put=function(k,val){ if(val) o[k]=val; };
+  put('supportManagerName', v('mgrName')); put('supportManagerKana', v('mgrKana')); put('supportManagerTitle', v('mgrTitle'));
+  put('supportManagerNameEn', v('mgrNameEn')); put('supportManagerTitleEn', v('mgrTitleEn'));
+  put('supporterCount', v('supporterCount')); put('supportStaffCount', v('supportStaffCount'));
+  var rows=function(k){ return v(k).split(/\n/).map(function(l){ return l.split(/[／\/]/).map(function(x){ return x.trim(); }); }).filter(function(a){ return a[0]; }); };
+  var att={};
+  var m=rows('lstMgr').map(function(a){ return {name:a[0], title:a[1]||''}; }); if(m.length) att.support_managers=m;
+  var sf=rows('lstStaff').map(function(a){ return {name:a[0], title:a[1]||'', tel:a[2]||''}; }); if(sf.length) att.support_staff=sf;
+  var it=rows('lstInterp').map(function(a){
+    var lang=a.slice(1).join('・'), codes=[];
+    _SO_OFC_LANG.forEach(function(x){ if(x[1].test(lang)) codes.push(x[0]); });
+    return {name:a[0], language_codes:codes, language_other:lang};
+  }); if(it.length) att.interpreters=it;
+  if(Object.keys(att).length) o.attachments=att;
+  return o;
+}
+function _soOfficeSupportFill(i, of){
+  of=of||{};
+  var g=function(k){ return document.getElementById('f-so_office'+i+'_'+k); };
+  var set=function(k,val){ var e=g(k); if(e && val) e.value=val; };
+  set('mgrName', of.supportManagerName||of.supportManager); set('mgrKana', of.supportManagerKana); set('mgrTitle', of.supportManagerTitle);
+  set('mgrNameEn', of.supportManagerNameEn||of.supportManagerEn); set('mgrTitleEn', of.supportManagerTitleEn);
+  set('supporterCount', of.supporterCount); set('supportStaffCount', of.supportStaffCount);
+  var a=(of.attachments && typeof of.attachments==='object') ? of.attachments : {};
+  var L=function(l, f){ return (Array.isArray(l)?l:[]).filter(function(p){ return p && p.name; }).map(f).join('\n'); };
+  set('lstMgr', L(a.support_managers, function(p){ return [p.name, p.title||''].join('／').replace(/／$/,''); }));
+  set('lstStaff', L(a.support_staff, function(p){ return [p.name, p.title||'', p.tel||''].join('／').replace(/(／)+$/,''); }));
+  set('lstInterp', L(a.interpreters, function(p){ return [p.name, p.language_other||(Array.isArray(p.language_codes)?p.language_codes.join('・'):'')].join('／').replace(/／$/,''); }));
+  var d=g('sup'); if(d && (of.supportManagerName||of.supportManager||of.supporterCount||of.supportStaffCount||Object.keys(a).length)) d.open=true;
+}
 function _soFormOfficeRow(i){
   var st='padding:8px;border:1.5px solid #e5e7eb;border-radius:8px;font-size:15px;min-height:44px;';
   return '<div class="so-office-row" data-sooidx="'+i+'" style="border:1px solid #e5e7eb;border-radius:10px;padding:10px;margin-bottom:10px;background:#fafafa;"><div style="display:flex;flex-wrap:wrap;gap:6px;">'
@@ -2118,7 +2179,7 @@ function _soFormOfficeRow(i){
     + '<input type="text" id="f-so_office'+i+'_addr" placeholder="町名丁目番地号等" style="flex:1 1 100%;'+st+'">'
     + '<input type="text" id="f-so_office'+i+'_addrEn" placeholder="英語住所（任意）" style="flex:1 1 100%;'+st+'">'
     + '<input type="text" id="f-so_office'+i+'_tel" placeholder="電話番号" style="flex:1 1 45%;min-width:140px;'+st+'">'
-    + '</div></div>';
+    + '</div>' + _soOfficeSupportHtml(i) + '</div>';   // ver.20261201.02: この事業所の支援体制
 }
 function _soFormAddOffice(){
   _soOfficeCount++;
@@ -2629,7 +2690,8 @@ function _soFormCollect(){
   document.querySelectorAll('#so-office-container .so-office-row').forEach(function(row){
     var i=row.getAttribute('data-sooidx');
     var nm=v('f-so_office'+i+'_name'),zip=v('f-so_office'+i+'_zip'),pf=v('f-so_office'+i+'_pref'),ci=v('f-so_office'+i+'_city'),ad=v('f-so_office'+i+'_addr'),ae=v('f-so_office'+i+'_addrEn'),te=v('f-so_office'+i+'_tel');
-    if(nm||zip||pf||ci||ad||ae||te) offices.push({officeName:nm,officeZip:zip,officePref:pf,officeCity:ci,officeAddressDetail:ad,officeAddressEn:ae,officeTel:te});
+    var _ofo=_soOfficeSupportRead(i, {officeName:nm,officeZip:zip,officePref:pf,officeCity:ci,officeAddressDetail:ad,officeAddressEn:ae,officeTel:te});   // ver.20261201.02
+    if(nm||zip||pf||ci||ad||ae||te||Object.keys(_ofo).length>7) offices.push(_ofo);
   });
   return {
     name:v('f-so_name'), nameKana:v('f-so_nameKana'), nameEn:v('f-so_nameEn'),
@@ -2812,6 +2874,7 @@ function _soFormPrefill(resp){
       resp.offices.forEach(function(of,idx){ oc.insertAdjacentHTML('beforeend', _soFormOfficeRow(idx)); _soOfficeCount=idx; of=of||{};
         var g=function(k){return document.getElementById('f-so_office'+idx+'_'+k);};
         if(g('name'))g('name').value=of.officeName||''; if(g('zip'))g('zip').value=of.officeZip||''; if(g('pref'))g('pref').value=of.officePref||''; if(g('city'))g('city').value=of.officeCity||''; if(g('addr'))g('addr').value=of.officeAddressDetail||''; if(g('addrEn'))g('addrEn').value=of.officeAddressEn||''; if(g('tel'))g('tel').value=of.officeTel||'';
+        _soOfficeSupportFill(idx, of);   // ver.20261201.02
       });
     }
   }
