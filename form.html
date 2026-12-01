@@ -222,7 +222,7 @@ html { scroll-padding-top: 70px; scroll-padding-bottom: 200px; }
 </div>
 
 <script>
-var FORM_VERSION = 'ver.20261201.11'; // 技人国・特定活動46号の企業ヒアリング：関連する項目を同じ枠にまとめた（所在地→企業基本情報、カテゴリー判定＋書類アップロード、事業所・店舗・派遣→就業場所、雇用条件＋報酬の同等性）。
+var FORM_VERSION = 'ver.20261201.12'; // 登録支援機関ヒアリング：事業所の名簿は「本店と同じ」を外した名簿だけ送る（本店の名簿を写さない）。／ver.20261201.11: 技人国・特定活動46号の企業ヒアリング：関連する項目を同じ枠にまとめた（所在地→企業基本情報、カテゴリー判定＋書類アップロード、事業所・店舗・派遣→就業場所、雇用条件＋報酬の同等性）。
 // var FORM_VERSION = 'ver.20261201.10'; // 登録支援機関のヒアリング：事業所の支援体制に、項目ごとの「本店と同じ」（チェックを外した項目だけ入力）。
 // var FORM_VERSION = 'ver.20261201.09'; // 登録支援機関のヒアリング：支援を行う事業所が複数あれば、「支援体制」「担当者・その他」の上の事業所タブで選んで入力。
 // var FORM_VERSION = 'ver.20261201.08'; // 技人国・特定活動46号の企業ヒアリング：作成責任者（氏名・役職）をなくし、「代表者」だけにした。
@@ -2223,8 +2223,7 @@ function _soOfficeSupportHtml(i){
     + '</details>';
 }
 /* ver.20261201.10: 項目ごとの「本店と同じ」。チェックが入っている項目は入力欄を閉じ、送るときも本店（共通）の内容を使う。
-   名簿は、どれか1つでもこの事業所の名簿にしたときは、「本店と同じ」の名簿に本店の名簿を写して送る
-   （1-17号は、事業所の名簿が1つでもあると3つともその事業所の名簿で作るため）。 */
+   名簿も1つずつ（ver.20261201.12：本店の名簿を写して送るのはやめた。1-17号・O-Link・案シスも名簿ごとに 事業所→本店）。 */
 var _SO_OFC_SECS=['mgr','count','contact','hours','m','s','t'];
 function _soOfcSec(i,key,title,inner){
   var sid='f-so_office'+i+'_same_'+key;
@@ -2284,13 +2283,9 @@ function _soOfficeSupportRead(i, o){
     var p={name:rv('t',j,'name'), kana:rv('t',j,'kana'), language_codes:codes}; if(other) p.language_other=other; return p;
   }).filter(function(p){ return p.name; });
   if(it.length) att.interpreters=it;
-  // ver.20261201.10: 「本店と同じ」の名簿は送らない。どれか1つでも事業所の名簿にしたときは、本店と同じ名簿に本店の名簿を写す
+  // ver.20261201.12: 「本店と同じ」の名簿は送らない（1-17号は名簿ごとに、事業所の名簿があればその名簿、なければ本店の名簿で作る）
   var own={m:!_soOfcSame(i,'m'), s:!_soOfcSame(i,'s'), t:!_soOfcSame(i,'t')}, key={m:'support_managers', s:'support_staff', t:'interpreters'};
   Object.keys(key).forEach(function(k){ if(!own[k]) delete att[key[k]]; });
-  if(Object.keys(att).length){
-    var main=_soMainRosters();
-    Object.keys(key).forEach(function(k){ if(!own[k] && main[key[k]].length) att[key[k]]=JSON.parse(JSON.stringify(main[key[k]])); });
-  }
   if(Object.keys(att).length) o.attachments=att;
   _soOfcContactFormRead(i,o);   // ver.20261201.05
   return o;
