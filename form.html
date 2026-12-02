@@ -212,6 +212,7 @@ html { scroll-padding-top: 70px; scroll-padding-bottom: 200px; }
   <div class="req-note"><span style="color:#dc2626;font-weight:800;">*</span> は必須項目です。</div>
   <div id="errorMsg" class="error-msg"></div>
   <div id="formBody"></div>
+  <div id="billQ" style="display:none;"></div><!-- ver.20261202.03: 申請費用のご請求先 -->
 </div>
 
 <div class="btn-wrap" id="btnWrap" style="display:none;">
@@ -222,7 +223,8 @@ html { scroll-padding-top: 70px; scroll-padding-bottom: 200px; }
 </div>
 
 <script>
-var FORM_VERSION = 'ver.20261202.02'; // 比較対象日本人だけのリンク（part=jp）：報酬に関する説明書（1-4号）に書く欄だけを聞く（外国人の職務内容・比較対象日本人・手当の名前・賃金規程と規程に基づく報酬・理由）。前の雇用条件セットの値を入れて開き、比較対象日本人の欄だけ送る
+var FORM_VERSION = 'ver.20261202.03'; // 所属機関のフォーム：O-Linkの依頼で請求先が「大房行政書士法人より所属機関へ請求先を確認する」になっている会社だけ、最後に「申請費用のご請求先」（宛名・部署担当者・送付先メール）を聞く。送信時に依頼の請求先へ入れる（form_test ver.20261202.01〜02-test を本番に反映）
+// var FORM_VERSION = 'ver.20261202.02'; // 比較対象日本人だけのリンク（part=jp）：報酬に関する説明書（1-4号）に書く欄だけを聞く（外国人の職務内容・比較対象日本人・手当の名前・賃金規程と規程に基づく報酬・理由）。前の雇用条件セットの値を入れて開き、比較対象日本人の欄だけ送る
 // var FORM_VERSION = 'ver.20261202.01'; // 農業の誓約書（11-1号）：雇った人は日本人・外国人どちらでもよい（技能実習生も含む）・同じ1人を6か月以上、を書き足す
 // var FORM_VERSION = 'ver.20261201.14'; // 技人国・特定活動46号の企業ヒアリングを入力しやすく：案シスの会社情報を入れて開く・郵便番号→住所・無期なら契約更新を聞かない・金額の読み（＝○万円）・職種その他の職種名・単純作業は選んでから内容。途中保存／修正で技人国だけの23欄が戻らなかったのを直した。
 // var FORM_VERSION = 'ver.20261201.13'; // 登録支援機関ヒアリング：案シス・O-Linkで「本店と同じ」を外した事業所の項目は外した状態で開き、外した項目を送る。／ver.20261201.12: 登録支援機関ヒアリング：事業所の名簿は「本店と同じ」を外した名簿だけ送る（本店の名簿を写さない）。／ver.20261201.11: 技人国・特定活動46号の企業ヒアリング：関連する項目を同じ枠にまとめた（所在地→企業基本情報、カテゴリー判定＋書類アップロード、事業所・店舗・派遣→就業場所、雇用条件＋報酬の同等性）。
@@ -10033,6 +10035,65 @@ function prefillForm(resp) {
     _lastLang = L;
   }, 700);
   setTimeout(_scan, 300);
+})();
+</script>
+<script>
+// ===== ver.20261202.03: 申請費用のご請求先（O-Linkで「大房行政書士法人より確認する」になっている会社だけ） =====
+var _billQ = null;   // {company, agencies[]}
+function _billQOn(){ var b=document.getElementById('billQ'); return !!(_billQ && b && b.style.display!=='none'); }
+function _billQTo(){ return 'company'; }   // ver.20261202.03: 所属機関あては決まっている
+function _billQSync(){
+  var to=_billQTo(), a=document.getElementById('bq_coArea'); if(a) a.style.display = (to==='company') ? '' : 'none';
+  document.querySelectorAll('.bq-opt').forEach(function(l){ var i=l.querySelector('input'); l.style.borderColor=i.checked?'#2563eb':'#e5e7eb'; l.style.background=i.checked?'#eff6ff':'#fff'; });
+}
+function _billQRender(){
+  var b=document.getElementById('billQ'); if(!b || !_billQ) return;
+  var esc=function(t){ return String(t==null?'':t).replace(/[&<>"']/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); };
+  var co=_billQ.company||'貴社';
+  var opt=function(v,label,sub){ return '<label class="bq-opt" style="display:flex;gap:10px;align-items:flex-start;border:1.5px solid #e5e7eb;border-radius:10px;padding:12px 14px;margin-bottom:8px;cursor:pointer;background:#fff;"><input type="radio" name="bq_to" value="'+v+'" onchange="_billQSync()" style="-webkit-appearance:auto;appearance:auto;width:18px;height:18px;min-height:0;margin-top:2px;flex:none;"><span style="font-size:14px;font-weight:700;color:#1f2937;line-height:1.5;">'+label+(sub?'<span style="display:block;font-size:12px;font-weight:500;color:#64748b;">'+sub+'</span>':'')+'</span></label>'; };
+  var ag=(_billQ.agencies||[]);
+  var h='<div class="card" id="bq_card"><div class="section-title">申請費用のご請求先（大房行政書士法人からのご確認）</div>'
+    +'<div style="font-size:13px;color:#334155;line-height:1.7;margin-bottom:12px;">このたびの在留申請の申請費用は、'+esc(co)+'（貴社）あてにご請求いたします。ご請求書の宛名と送付先を教えてください。</div>'
+    +'<div id="bq_coArea">'
+    +  '<div class="field"><label>請求書の宛名<span class="req">*</span></label><input type="text" id="bq_name" value="'+esc(_billQ.company||'')+'" placeholder="例：株式会社〇〇"></div>'
+    +  '<div class="field"><label>部署・ご担当者</label><input type="text" id="bq_person" placeholder="例：経理部 佐藤"></div>'
+    +  '<div class="field"><label>請求書の送付先メール<span class="req">*</span></label><input type="email" id="bq_email" placeholder="例：keiri@example.co.jp" inputmode="email"></div>'
+    +'</div></div>';
+  b.innerHTML=h; b.style.display='';
+}
+function _billQError(){
+  if(!_billQOn()) return '';
+  var to=_billQTo();
+  if(to==='company'){
+    if(!String((document.getElementById('bq_name')||{}).value||'').trim()) return '請求書の宛名を入力してください';
+    var em=String((document.getElementById('bq_email')||{}).value||'').trim();
+    if(!em) return '請求書の送付先メールを入力してください';
+    if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em)) return '請求書の送付先メールの形をご確認ください';
+  }
+  return '';
+}
+function _billQValue(){
+  var to=_billQTo(); if(!to) return null;
+  if(to==='company') return {to:'company', name:String(document.getElementById('bq_name').value||'').trim(), person:String(document.getElementById('bq_person').value||'').trim(), email:String(document.getElementById('bq_email').value||'').trim()};
+  return {to:'agency', name:decodeURIComponent(to.slice(7)), person:'', email:''};
+}
+(function(){
+  if(!_isCompanyForm || type==='support_org' || !caseId) return;
+  try{
+    callRpc('form_billing_pending', { p_case: caseId }).then(function(r){ return r.json(); }).then(function(d){
+      if(d && d.need){ _billQ={company:d.company||'', agencies:Array.isArray(d.agencies)?d.agencies:[]}; _billQRender(); }
+    }).catch(function(){});
+  }catch(_){}
+  // 入力チェック・送る内容・送信に足す
+  var _v0=validate; validate=function(){ var r=_v0.apply(this, arguments); if(r) return r; var e=_billQError(); if(e){ setTimeout(function(){ var c=document.getElementById('bq_card'); if(c) c.scrollIntoView({behavior:'smooth',block:'center'}); },50); } return e || r; };
+  var _c0=collectData; collectData=function(){ var d=_c0.apply(this, arguments); var v=_billQOn()?_billQValue():null; if(v && d && typeof d==='object'){ d.billingTo=v.to; d.billingName=v.name; d.billingPerson=v.person; d.billingEmail=v.email; } return d; };
+  var _s0=submitForm; submitForm=async function(){
+    if(_billQOn() && !validate()){
+      var v=_billQValue();
+      if(v){ try{ await callRpc('form_billing_answer', { p_case: caseId, p_to: v.to, p_name: v.name, p_person: v.person, p_email: v.email }); }catch(_){} }
+    }
+    return _s0.apply(this, arguments);
+  };
 })();
 </script>
 </body>
