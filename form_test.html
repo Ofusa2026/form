@@ -184,6 +184,7 @@ body { font-family: 'Hiragino Sans', 'Noto Sans JP', sans-serif; background: #f0
   <div class="req-note"><span style="color:#dc2626;font-weight:800;">*</span> は必須項目です。</div>
   <div id="errorMsg" class="error-msg"></div>
   <div id="formBody"></div>
+  <div id="billQ" style="display:none;"></div><!-- ver.20261202.01-test: 申請費用のご請求先 -->
 </div>
 
 <div class="btn-wrap" id="btnWrap" style="display:none;">
@@ -194,7 +195,8 @@ body { font-family: 'Hiragino Sans', 'Noto Sans JP', sans-serif; background: #f0
 </div>
 
 <script>
-var FORM_VERSION = 'ver.20261117.03-test'; // 登録支援機関フォーム：共生施策の確認方法の質問をやめる（所属機関側の事柄）
+var FORM_VERSION = 'ver.20261202.01-test'; // 所属機関のフォーム：O-Linkの依頼で請求先が「大房行政書士法人より確認する」になっている会社だけ、最後に「申請費用のご請求先」を聞く（form_billing_pending／送信時に form_billing_answer で依頼の請求先に入れる）
+// var FORM_VERSION = 'ver.20261117.03-test'; // 登録支援機関フォーム：共生施策の確認方法の質問をやめる（所属機関側の事柄）
 // var FORM_VERSION = 'ver.20261117.02-test'; // 登録支援機関フォーム：共生施策の確認方法「ホームページ」を最初から選択（回答が無いとき）
 // var FORM_VERSION = 'ver.20261116.10-test'; // 登録支援機関フォーム：支援責任者のふりがなを必須に（支援計画書の別紙で英語の氏名をふりがなから作るため）
 // var FORM_VERSION = 'ver.20261116.09-test'; // 一本化フォーム：写真が読み取れなかったとき、どこをどう撮り直すか（パスポート下の2行・在留カード右上の番号など）と撮り方のコツ（明るさ・反射・4つの角・ピント）を出し、その場で撮り直せるボタンを付けた ／ ver.20261109.02-test: 一本化フォーム（変更・更新）：入管オンライン申請で使う項目を必須に（パスポート番号・有効期限、在留カード番号、日本の現住所、日本に家族はいますか、特定技能で初めて来日した日）。性別（写真・案シスから自動）・携帯電話番号（「-」自動）・本国の住所を追加（送信値 gender / celPhone / homeCountryAddress） ／ ver.20261109.01-test: 一本化フォーム（変更・更新）：O-Link・案シスにある国籍・今の在留期間・一時帰国を、空いている欄に入れる（緑の「🏢 登録済み」）。写真から読めた値があればそちらが優先 ／ ver.20261106.11-test: 1月1日の住所：はい／いいえだけ必須、都道府県・市区町村は任意に ／ ver.20261106.10-test: 一本化フォーム（変更・更新）：「2025年1月1日に日本に住んでいましたか？」→はいなら都道府県・市区町村（政令市は区まで）をプルダウンで（「今の住所と同じ」ボタンあり）。送信値 jan1InJapan/jan1Pref/jan1City/jan1Address ／ ver.20261106.09-test: 一本化フォーム：日本語能力（評価区分・分野・試験名・受験地）と技能水準の評価区分の選択肢を「日本語 / 訳」の2つ並びに（言語を選ぶと訳だけになっていた） ／ ver.20261106.08-test: 一本化フォーム：家族ごとに「📷 在留カード（表）／裏」ボタン。撮ると家族の氏名・生年月日・国籍・在留カード番号・住所（本人と同じなら「一緒に住んでいる：はい」）が入る（写真は保存しない）。続柄はボタンでも選べる ／ ver.20261106.07-test: 一本化フォーム：自動で入れた欄はラベル横に小さな「🤖 自動」、説明は②の見出しに1行だけ ／ ver.20261106.05-test: // 2号フォーム：指導対象者を入れたのに、その２号の方の氏名が空なら送る前に止める（Saysay 1-32号で誰の対象者か分からず反映されなかったため） ／ previous: ver.20261106.04-test 一本化フォーム：①書類に「💡見本」（アップロードページと同じ画像・取得方法） ②選択肢が2〜4つの質問はボタンで選ぶ ③下の「残り◯項目」にまだの書類・確認チェックも数え、押すと次の項目へ ④送信後に受け取った書類・まだの書類を一覧で表示 ／ ver.20261106.03-test: // 一本化フォーム：入力の並びを 連絡先→在留歴→家族→一時帰国→転出届 に ／ ver.20261106.02-test: // 一本化フォーム：並び順を整理（①書類の写真 ②確認：基本情報→在留カード（番号・住所）→在留期間→試験（合格証を頼んでいる案件）→確認チェック ③入力：連絡先→一時帰国→在留歴→家族→転出届）。在留カードと一時帰国をそれぞれ1枚にまとめ、連絡先の見出しから「住所」を外した ／ ver.20261106.01-test: // 一本化フォーム：合格証（技能）・（日本語）の写真から、資格の区分・分野・試験名・受験地を読み取って入れる（空いている欄だけ・黄色）。不合格・日本語のレベル不足はその場で知らせる ／ ver.20261105.10-test: // 一本化フォーム：①書類欄・確認・見出しの文言を各言語（英・越・尼・緬・クメール・ネパール・中）に ②違う書類・写りの悪い写真・期限切れをその場で知らせて撮り直してもらう ③在留カード（表）を案シスの在留期限・在留資格と照合し、食い違いはアップロード通知のメモに「⚠️」（申請人には出さない） ④途中保存で選んだ写真も保存 ／ ver.20261105.09-test: // 一本化フォーム：案シスの書類リストが無い案件でも、課税・納税・源泉徴収票・健康診断票・合格証・その他を出す（書類名は案シスと同じ）。英語の書類名を追加 ／ ver.20261105.08-test: // 一本化フォーム（upload=1のときだけ）：並び順を ①書類の写真 → ②写真から入った内容の確認（基本情報・在留カード番号・住所・在留期間）＋確認チェック → ③入力が必要な質問 に ／ ver.20261105.07-test: // 一本化フォーム（upload=1のときだけ）：在留カード「あり／なし」・日本の現住所「あり／なし」（変更・更新は「あり」）と出生地（送信時に国籍と同じ国名）の質問をかくす。現在の在留期間を在留カードの表から読み取って入れ、「アプリで確認しましたか？」を不要に ／ ver.20261105.06-test: // 一本化フォーム：受け取り済みの写真から住所が入ったあとに在留カードの裏を撮り直したら、裏の新しい住所で入れ直す（本人が直した住所は上書きしない） ／ ver.20261105.05-test: // 一本化フォーム：在留カードの住居地（表の印字、裏に書き足しがあれば新しい住所を優先）を読み取って「日本の現住所」に入れる（「あり」も自動で選ぶ） ／ ver.20261105.04-test: // 一本化フォーム：写真から自動で入れるとき、出生地にも国籍と同じ国名を入れる ／ ver.20261105.03-test: // 一本化フォーム：生年月日の入力をやめ、開いたときに受け取り済みの在留カード・パスポートから読み取った内容を自動で欄に入れる（URLの申請人名が案件と一致するときだけ）。確認チェックは必須のまま ／ ver.20261105.02-test: // 一本化フォーム：受け取り済みの在留カード・パスポートから読み取った内容（氏名・生年月日・国籍・パスポート番号/期限・在留カード番号）を、本人が生年月日を入れて合ったときだけ欄に入れる（24時間で5回まちがえると止める）。自動で入れたときは「合っているか確認しました」のチェックが必須 ／ ver.20261105.01-test: // 一本化フォーム（テスト）：URLに upload=1 を付けると、特定技能1号の申請人フォームの最初に「書類の写真」欄が出る。O-Link等で受け取り済みの在留カード表裏・パスポートは「受け取り済み」でスキップ。撮った写真から番号などを自動入力。送信後に人材フォルダへ（フォルダが無いときはプールへ）。本番 ver.20261102.09 と同期 ／  // 技能実習の所属機関フォーム：会社から答えにくい項目を任意に（監理団体の欄は名称以外・届出受理年月日・月額給与）。冒頭に「監理団体の方が代わりに記入しても構いません」
@@ -9515,5 +9517,67 @@ function prefillForm(resp) {
 })();
 </script>
 
+<script>
+// ===== ver.20261202.01-test: 申請費用のご請求先（O-Linkで「大房行政書士法人より確認する」になっている会社だけ） =====
+var _billQ = null;   // {company, agencies[]}
+function _billQOn(){ var b=document.getElementById('billQ'); return !!(_billQ && b && b.style.display!=='none'); }
+function _billQTo(){ var r=document.querySelector('input[name="bq_to"]:checked'); return r ? r.value : ''; }
+function _billQSync(){
+  var to=_billQTo(), a=document.getElementById('bq_coArea'); if(a) a.style.display = (to==='company') ? '' : 'none';
+  document.querySelectorAll('.bq-opt').forEach(function(l){ var i=l.querySelector('input'); l.style.borderColor=i.checked?'#2563eb':'#e5e7eb'; l.style.background=i.checked?'#eff6ff':'#fff'; });
+}
+function _billQRender(){
+  var b=document.getElementById('billQ'); if(!b || !_billQ) return;
+  var esc=function(t){ return String(t==null?'':t).replace(/[&<>"']/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); };
+  var co=_billQ.company||'貴社';
+  var opt=function(v,label,sub){ return '<label class="bq-opt" style="display:flex;gap:10px;align-items:flex-start;border:1.5px solid #e5e7eb;border-radius:10px;padding:12px 14px;margin-bottom:8px;cursor:pointer;background:#fff;"><input type="radio" name="bq_to" value="'+v+'" onchange="_billQSync()" style="-webkit-appearance:auto;appearance:auto;width:18px;height:18px;min-height:0;margin-top:2px;flex:none;"><span style="font-size:14px;font-weight:700;color:#1f2937;line-height:1.5;">'+label+(sub?'<span style="display:block;font-size:12px;font-weight:500;color:#64748b;">'+sub+'</span>':'')+'</span></label>'; };
+  var ag=(_billQ.agencies||[]);
+  var h='<div class="card" id="bq_card"><div class="section-title">申請費用のご請求先（大房行政書士法人からのご確認）</div>'
+    +'<div style="font-size:13px;color:#334155;line-height:1.7;margin-bottom:10px;">このたびの在留申請の申請費用について、ご請求書をどちらにお送りすればよいか教えてください。<span style="color:#dc2626;font-weight:800;">*</span></div>'
+    +opt('company', esc(co)+'（貴社）あて', '貴社に請求書をお送りします')
+    +(ag.length ? ag.map(function(n){ return opt('agency:'+encodeURIComponent(n), '登録支援機関（'+esc(n)+'）あて', '登録支援機関にお送りします'); }).join('') : opt('agency:', '登録支援機関あて', ''))
+    +'<div id="bq_coArea" style="display:none;margin-top:6px;">'
+    +  '<div class="field"><label>請求書の宛名<span class="req">*</span></label><input type="text" id="bq_name" value="'+esc(_billQ.company||'')+'" placeholder="例：株式会社〇〇"></div>'
+    +  '<div class="field"><label>部署・ご担当者</label><input type="text" id="bq_person" placeholder="例：経理部 佐藤"></div>'
+    +  '<div class="field"><label>請求書の送付先メール<span class="req">*</span></label><input type="email" id="bq_email" placeholder="例：keiri@example.co.jp" inputmode="email"></div>'
+    +'</div></div>';
+  b.innerHTML=h; b.style.display='';
+}
+function _billQError(){
+  if(!_billQOn()) return '';
+  var to=_billQTo();
+  if(!to) return '申請費用のご請求先を選んでください';
+  if(to==='company'){
+    if(!String((document.getElementById('bq_name')||{}).value||'').trim()) return '請求書の宛名を入力してください';
+    var em=String((document.getElementById('bq_email')||{}).value||'').trim();
+    if(!em) return '請求書の送付先メールを入力してください';
+    if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em)) return '請求書の送付先メールの形をご確認ください';
+  }
+  return '';
+}
+function _billQValue(){
+  var to=_billQTo(); if(!to) return null;
+  if(to==='company') return {to:'company', name:String(document.getElementById('bq_name').value||'').trim(), person:String(document.getElementById('bq_person').value||'').trim(), email:String(document.getElementById('bq_email').value||'').trim()};
+  return {to:'agency', name:decodeURIComponent(to.slice(7)), person:'', email:''};
+}
+(function(){
+  if(!_isCompanyForm || type==='support_org' || !caseId) return;
+  try{
+    callRpc('form_billing_pending', { p_case: caseId }).then(function(r){ return r.json(); }).then(function(d){
+      if(d && d.need){ _billQ={company:d.company||'', agencies:Array.isArray(d.agencies)?d.agencies:[]}; _billQRender(); }
+    }).catch(function(){});
+  }catch(_){}
+  // 入力チェック・送る内容・送信に足す
+  var _v0=validate; validate=function(){ var r=_v0.apply(this, arguments); if(r) return r; var e=_billQError(); if(e){ setTimeout(function(){ var c=document.getElementById('bq_card'); if(c) c.scrollIntoView({behavior:'smooth',block:'center'}); },50); } return e || r; };
+  var _c0=collectData; collectData=function(){ var d=_c0.apply(this, arguments); var v=_billQOn()?_billQValue():null; if(v && d && typeof d==='object'){ d.billingTo=v.to; d.billingName=v.name; d.billingPerson=v.person; d.billingEmail=v.email; } return d; };
+  var _s0=submitForm; submitForm=async function(){
+    if(_billQOn() && !validate()){
+      var v=_billQValue();
+      if(v){ try{ await callRpc('form_billing_answer', { p_case: caseId, p_to: v.to, p_name: v.name, p_person: v.person, p_email: v.email }); }catch(_){} }
+    }
+    return _s0.apply(this, arguments);
+  };
+})();
+</script>
 </body>
 </html>
