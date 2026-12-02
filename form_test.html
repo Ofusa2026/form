@@ -195,7 +195,8 @@ body { font-family: 'Hiragino Sans', 'Noto Sans JP', sans-serif; background: #f0
 </div>
 
 <script>
-var FORM_VERSION = 'ver.20261202.01-test'; // 所属機関のフォーム：O-Linkの依頼で請求先が「大房行政書士法人より確認する」になっている会社だけ、最後に「申請費用のご請求先」を聞く（form_billing_pending／送信時に form_billing_answer で依頼の請求先に入れる）
+var FORM_VERSION = 'ver.20261202.02-test'; // ご請求先：所属機関あては決まっているので「登録支援機関あて」の選択肢をやめ、宛名・部署担当者・送付先メールだけを聞く
+// var FORM_VERSION = 'ver.20261202.01-test'; // 所属機関のフォーム：O-Linkの依頼で請求先が「大房行政書士法人より確認する」になっている会社だけ、最後に「申請費用のご請求先」を聞く（form_billing_pending／送信時に form_billing_answer で依頼の請求先に入れる）
 // var FORM_VERSION = 'ver.20261117.03-test'; // 登録支援機関フォーム：共生施策の確認方法の質問をやめる（所属機関側の事柄）
 // var FORM_VERSION = 'ver.20261117.02-test'; // 登録支援機関フォーム：共生施策の確認方法「ホームページ」を最初から選択（回答が無いとき）
 // var FORM_VERSION = 'ver.20261116.10-test'; // 登録支援機関フォーム：支援責任者のふりがなを必須に（支援計画書の別紙で英語の氏名をふりがなから作るため）
@@ -9521,7 +9522,7 @@ function prefillForm(resp) {
 // ===== ver.20261202.01-test: 申請費用のご請求先（O-Linkで「大房行政書士法人より確認する」になっている会社だけ） =====
 var _billQ = null;   // {company, agencies[]}
 function _billQOn(){ var b=document.getElementById('billQ'); return !!(_billQ && b && b.style.display!=='none'); }
-function _billQTo(){ var r=document.querySelector('input[name="bq_to"]:checked'); return r ? r.value : ''; }
+function _billQTo(){ return 'company'; }   // ver.20261202.02-test: 所属機関あては決まっている
 function _billQSync(){
   var to=_billQTo(), a=document.getElementById('bq_coArea'); if(a) a.style.display = (to==='company') ? '' : 'none';
   document.querySelectorAll('.bq-opt').forEach(function(l){ var i=l.querySelector('input'); l.style.borderColor=i.checked?'#2563eb':'#e5e7eb'; l.style.background=i.checked?'#eff6ff':'#fff'; });
@@ -9533,10 +9534,8 @@ function _billQRender(){
   var opt=function(v,label,sub){ return '<label class="bq-opt" style="display:flex;gap:10px;align-items:flex-start;border:1.5px solid #e5e7eb;border-radius:10px;padding:12px 14px;margin-bottom:8px;cursor:pointer;background:#fff;"><input type="radio" name="bq_to" value="'+v+'" onchange="_billQSync()" style="-webkit-appearance:auto;appearance:auto;width:18px;height:18px;min-height:0;margin-top:2px;flex:none;"><span style="font-size:14px;font-weight:700;color:#1f2937;line-height:1.5;">'+label+(sub?'<span style="display:block;font-size:12px;font-weight:500;color:#64748b;">'+sub+'</span>':'')+'</span></label>'; };
   var ag=(_billQ.agencies||[]);
   var h='<div class="card" id="bq_card"><div class="section-title">申請費用のご請求先（大房行政書士法人からのご確認）</div>'
-    +'<div style="font-size:13px;color:#334155;line-height:1.7;margin-bottom:10px;">このたびの在留申請の申請費用について、ご請求書をどちらにお送りすればよいか教えてください。<span style="color:#dc2626;font-weight:800;">*</span></div>'
-    +opt('company', esc(co)+'（貴社）あて', '貴社に請求書をお送りします')
-    +(ag.length ? ag.map(function(n){ return opt('agency:'+encodeURIComponent(n), '登録支援機関（'+esc(n)+'）あて', '登録支援機関にお送りします'); }).join('') : opt('agency:', '登録支援機関あて', ''))
-    +'<div id="bq_coArea" style="display:none;margin-top:6px;">'
+    +'<div style="font-size:13px;color:#334155;line-height:1.7;margin-bottom:12px;">このたびの在留申請の申請費用は、'+esc(co)+'（貴社）あてにご請求いたします。ご請求書の宛名と送付先を教えてください。</div>'
+    +'<div id="bq_coArea">'
     +  '<div class="field"><label>請求書の宛名<span class="req">*</span></label><input type="text" id="bq_name" value="'+esc(_billQ.company||'')+'" placeholder="例：株式会社〇〇"></div>'
     +  '<div class="field"><label>部署・ご担当者</label><input type="text" id="bq_person" placeholder="例：経理部 佐藤"></div>'
     +  '<div class="field"><label>請求書の送付先メール<span class="req">*</span></label><input type="email" id="bq_email" placeholder="例：keiri@example.co.jp" inputmode="email"></div>'
@@ -9546,7 +9545,6 @@ function _billQRender(){
 function _billQError(){
   if(!_billQOn()) return '';
   var to=_billQTo();
-  if(!to) return '申請費用のご請求先を選んでください';
   if(to==='company'){
     if(!String((document.getElementById('bq_name')||{}).value||'').trim()) return '請求書の宛名を入力してください';
     var em=String((document.getElementById('bq_email')||{}).value||'').trim();
