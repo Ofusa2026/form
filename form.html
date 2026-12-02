@@ -222,7 +222,8 @@ html { scroll-padding-top: 70px; scroll-padding-bottom: 200px; }
 </div>
 
 <script>
-var FORM_VERSION = 'ver.20261202.01'; // 農業の誓約書（11-1号）：雇った人は日本人・外国人どちらでもよい（技能実習生も含む）・同じ1人を6か月以上、を書き足す
+var FORM_VERSION = 'ver.20261202.02'; // 比較対象日本人だけのリンク（part=jp）：報酬に関する説明書（1-4号）に書く欄だけを聞く（外国人の職務内容・比較対象日本人・手当の名前・賃金規程と規程に基づく報酬・理由）。前の雇用条件セットの値を入れて開き、比較対象日本人の欄だけ送る
+// var FORM_VERSION = 'ver.20261202.01'; // 農業の誓約書（11-1号）：雇った人は日本人・外国人どちらでもよい（技能実習生も含む）・同じ1人を6か月以上、を書き足す
 // var FORM_VERSION = 'ver.20261201.14'; // 技人国・特定活動46号の企業ヒアリングを入力しやすく：案シスの会社情報を入れて開く・郵便番号→住所・無期なら契約更新を聞かない・金額の読み（＝○万円）・職種その他の職種名・単純作業は選んでから内容。途中保存／修正で技人国だけの23欄が戻らなかったのを直した。
 // var FORM_VERSION = 'ver.20261201.13'; // 登録支援機関ヒアリング：案シス・O-Linkで「本店と同じ」を外した事業所の項目は外した状態で開き、外した項目を送る。／ver.20261201.12: 登録支援機関ヒアリング：事業所の名簿は「本店と同じ」を外した名簿だけ送る（本店の名簿を写さない）。／ver.20261201.11: 技人国・特定活動46号の企業ヒアリング：関連する項目を同じ枠にまとめた（所在地→企業基本情報、カテゴリー判定＋書類アップロード、事業所・店舗・派遣→就業場所、雇用条件＋報酬の同等性）。
 // var FORM_VERSION = 'ver.20261201.10'; // 登録支援機関のヒアリング：事業所の支援体制に、項目ごとの「本店と同じ」（チェックを外した項目だけ入力）。
@@ -341,13 +342,17 @@ var srcParam = params.get('src') || '';  // ver.20260531.02: 流入元（aidem �
 var fieldsFilter = params.get('fields') ? params.get('fields').split(',').map(function(s){return s.trim();}) : null;
 // ver.20261014.04: part=1 →「① 企業情報」タブだけの確認用リンク（特定技能の企業フォーム）
 var formPartSS = (params.get('part') === 'ss' && type === 'company') ? 1 : 0;   // ver.20261106.06: 自社支援だけ
-var formPart = (params.get('part') === '1' || formPartSS) ? 1 : 0;
+// ver.20261202.02: part=1jp →「① 企業情報」＋「1-4号（比較対象日本人）」。①は part=1 と同じ動き（会社情報入り）で、②に1-4号の欄だけを出す
+var formPart1Jp = (params.get('part') === '1jp' && type === 'company') ? 1 : 0;
+var formPart = (params.get('part') === '1' || formPartSS || formPart1Jp) ? 1 : 0;
 // ver.20261130.01: 介護の事業所の概要（1-2号）だけを聞くリンク（part=kaigo）。2弾目以降・催促・人数の更新依頼に使う。
 //   kgs＝就業場所の id（form_kaigo_offices が返す事業所名の md5 先頭8桁、カンマ区切り）。前回の人数・ヒアリング日はフォームを開いたときに案シスから読む（URLを短く）
 //   kgo＝（予備）就業場所の一覧を直接渡す JSON [{n:事業所名, a:住所, kana, s, j, e, k, m, d}]
 var formPartKg = (params.get('part') === 'kaigo' && type === 'company') ? 1 : 0;
 // ver.20261201.01: 農業の誓約書（11-1号）誓約事項３だけを聞くリンク（part=nogyo）。所属機関ごとに1回聞けばよいので、2弾目以降・催促・聞き直しに使う。
 //   前回の回答は form_company_nogyo（companies.nogyo_exp_*）から読んで入れておく。送るのは 11-1号の欄と直近ヒアリング日だけ（会社情報・雇用条件は送らない）。
+// ver.20261202.02: part=jp →「比較対象日本人」だけ（1-4号）。案シスで取り込むと、会社の雇用条件セットの比較対象日本人の欄だけ入れ替える
+var formPartJp = (params.get('part') === 'jp' && type === 'company') ? 1 : 0;
 var formPartNg = (params.get('part') === 'nogyo' && (type === 'company' || type === 'company_tokutei2')) ? 1 : 0;
 var _kgAppType = params.get('app') || '';   // 申請の種類（更新／認定／変更）。更新は本人も1号の数に含める
 // ver.20261014.07: part=12 →「① 企業情報」＋「② 雇用条件」の確認用リンク（通常のフォームに、案シスの会社情報を入れて開く）
@@ -359,7 +364,7 @@ var formPart3 = (params.get('part') === '3' && type === 'company_tokutei2') ? 1 
 var formNo3 = (params.get('part') === '12' && type === 'company_tokutei2') ? 1 : 0;
 var FORM_PART3_NAME = '2号に関するヒアリング';
 // 確認用リンクで出すタブ（0:① 1:② 2:③）
-function _tkTabOk(i) { if (formPartKg || formPartNg) return i === 5; if (formPartSS) return i === 3 || i === 4; if (formPart) return i === 0; if (formPart3) return i === 2; if (formNo3) return i !== 2; return true; }
+function _tkTabOk(i) { if (formPartJp) return i === 1; if (formPartKg || formPartNg) return i === 5; if (formPartSS) return i === 3 || i === 4; if (formPart) return i === 0 || (formPart1Jp && i === 1); if (formPart3) return i === 2; if (formNo3) return i !== 2; return true; }
 // ver.20260812: 介護分野判定（URLパラメータ ?field=介護 で指定）
 var applicantField = params.get('field') || '';
 // ver.20260910: 推薦票の大房対応（suisen=self）のときだけ、ベトナム技能実習生の追加情報を表示（大房が推薦票を用意するため申請人に本国情報を聞く。旧仕様は企業対応で出しており逆だった）
@@ -4168,6 +4173,101 @@ function _ngCollect(d) {
   d.nogyoHearingDate = _ngYmd(new Date());   // ver.20261201.01: 直近ヒアリング日（送った日）→ companies.nogyo_hearing_date
   if (_ngPrev) d.nogyoPrevConfirmed = '確認済み';
 }
+// ===== ver.20261202.02: 比較対象日本人だけのリンク（part=jp）=====
+//   報酬に関する説明書（参考様式第1-4号）の比較対象日本人の欄だけを聞く。受入経験「なし」の会社に「① 企業情報だけ」を送るときに一緒に使う。
+//   開くとき：form_company_jpcomp で、会社の雇用条件セットのうち比較対象日本人が入っている一番新しいセットの値を入れる。
+//   送るもの：比較対象日本人の欄と formPart だけ（会社情報・ほかの雇用条件は送らない＝案シスを上書きしない）。
+var JP_PART_NAME = '比較対象日本人';
+var JP1_PART_NAME = '企業情報＋比較対象日本人';   // ver.20261202.02: ①＋1-4号（part=1jp）
+//   聞くのは 1-4号に書く欄だけ：外国人の職務内容／日本人の職務内容・年齢・性別・経験年数・報酬／手当の名前（1-4号の「その他」。金額は書かないので聞かない）／賃金規程の有無と規程に基づく報酬／同等以上の理由
+var JP_KEYS = { jobDescription:'f-jobDescription', jpCompJobDesc:'f-jpCompJobDesc', jpCompAge:'f-jpCompAge', jpCompGender:'f-jpCompGender', jpCompExp:'f-jpCompExp', jpCompSalary:'f-jpCompSalary',
+  jpCompAllow1Name:'f-jpCompAllow1Name', jpCompAllow2Name:'f-jpCompAllow2Name', jpCompAllow3Name:'f-jpCompAllow3Name',
+  salaryRuleFlg:'f-salaryRuleFlg', salaryRuleApply:'f-salaryRuleApply', jpCompReason:'f-jpCompReason' };
+var JP_REQ = ['jobDescription','jpCompJobDesc','jpCompAge','jpCompGender','jpCompExp','jpCompSalary','salaryRuleFlg','salaryRuleApply','jpCompReason'];
+function _jpRuleOn() { return val('f-salaryRuleFlg') === '有'; }
+function _jpRuleSync() { var w = document.getElementById('jpRuleWrap'); if (w) w.style.display = _jpRuleOn() ? '' : 'none'; }
+function _jpCollectOnly() {
+  var d = { formPart: JP_PART_NAME };
+  Object.keys(JP_KEYS).forEach(function(k){ d[k] = val(JP_KEYS[k]); });
+  if (!_jpRuleOn()) d.salaryRuleApply = '';   // 賃金規程「無」なら規程に基づく報酬は空
+  return d;
+}
+function _jpValidate() {
+  for (var i = 0; i < JP_REQ.length; i++) {
+    if (JP_REQ[i] === 'salaryRuleApply' && !_jpRuleOn()) continue;
+    var id = JP_KEYS[JP_REQ[i]], el = document.getElementById(id);
+    if (el && String(el.value || '').trim() === '') {
+      var lb = el.closest('.field') ? el.closest('.field').querySelector('label') : null;
+      try { el.scrollIntoView({behavior:'smooth', block:'center'}); el.focus(); } catch(e) {}
+      return '「' + (lb ? lb.textContent.replace(/[*＊]/g, '').replace(/未入力/g, '').trim() : '比較対象日本人') + '」を入力してください。';
+    }
+  }
+  return null;
+}
+function _jpApplyPartOnly() {
+  if (!formPartJp) return;
+  var bar = document.getElementById('tkTabBar'); if (bar) bar.style.display = 'none';
+  document.querySelectorAll('.tk-pane').forEach(function(pn){ if (+pn.getAttribute('data-tab') !== 1) { pn.setAttribute('data-part-off', '1'); pn.style.display = 'none'; } });
+  _jpSetupCard(document.querySelector('.tk-pane[data-tab="1"]'));
+  var dr = document.getElementById('btn-draft'); if (dr) dr.style.display = 'none';
+  _tkShowTab(1, false);
+  _jpInfo('');
+}
+// ②のタブを1-4号の欄だけにする（1-4号だけ part=jp／①＋1-4号 part=1jp で共通）
+function _jpSetupCard(p1) {
+  if (p1) [].slice.call(p1.children).forEach(function(c){ if (c.id !== 'tkJpCompCard') c.remove(); });   // 比較対象日本人の枠だけ残す（ほかの雇用条件は聞かない）
+  var card = document.getElementById('tkJpCompCard');
+  if (card) {
+    card.style.display = '';
+    var t = card.querySelector('.section-title'); if (t) t.textContent = '報酬に関する説明書（1-4号）のヒアリング';
+    var fOf = function(id){ var e = document.getElementById(id); return e ? e.closest('.field') : null; };
+    var lbl = function(id, txt){ var f = fOf(id), l = f ? f.querySelector('label') : null; if (l && l.firstChild && l.firstChild.nodeType === 3) l.firstChild.nodeValue = txt; };
+    // 1-4号の順：外国人の職務内容 → 比較対象日本人 → 賃金規程 → 理由
+    var sub = card.querySelector('.section-title + div');
+    var fj = fOf('f-jobDescription');
+    if (fj && sub) {
+      sub.insertAdjacentHTML('beforebegin', '<div class="sub-label">【特定技能外国人】</div>');
+      sub.parentNode.insertBefore(fj, sub);
+      var lj = fj.querySelector('label'); if (lj && !/\*/.test(lj.textContent)) lj.insertAdjacentHTML('beforeend', ' <span class="req">*</span>');
+      sub.insertAdjacentHTML('beforebegin', '<div class="sub-label" style="margin-top:12px;">【比較対象の日本人】</div>');
+    }
+    lbl('f-jobDescription', '受け入れる外国人の職務内容');
+    lbl('f-jpCompSalary', '比較対象の日本人の月額報酬（円）');
+    [1,2,3].forEach(function(n){
+      var a = fOf('f-jpCompAllow' + n + 'Amt'); if (a) a.remove();   // 手当の金額は1-4号に書かないので聞かない
+      lbl('f-jpCompAllow' + n + 'Name', '比較対象の日本人の手当' + '①②③'.charAt(n - 1) + '（名前だけ）');
+      var g = fOf('f-jpCompAllow' + n + 'Name'); if (g && g.parentNode && g.parentNode.classList.contains('grid2')) g.parentNode.classList.remove('grid2');
+    });
+    var fr = fOf('f-salaryRuleFlg');
+    if (fr) {
+      fr.insertAdjacentHTML('afterend', '<div id="jpRuleWrap" style="display:none;">' + field('f-salaryRuleApply','賃金規程に基づく報酬（円）','number',true,'例: 210000') +
+        '<div style="font-size:11px;color:#6b7280;margin:-6px 0 10px;">賃金規程で、同じ仕事・責任の日本人に支払うことになっている報酬の月額</div></div>');
+      var sel = document.getElementById('f-salaryRuleFlg'); if (sel) sel.addEventListener('change', _jpRuleSync);
+    }
+  }
+}
+function _jpInfo(note) {
+  var el = document.getElementById('infoBox'); if (!el) return;
+  var nm = String(caseName || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  el.style.background = '#eff6ff'; el.style.borderColor = '#bfdbfe'; el.style.color = '#1e3a8a';
+  el.innerHTML = (nm ? '<span class="case-name">' + nm + '</span>' : '') + '⚖️ <b>比較対象日本人のご入力</b>：特定技能の方と同じ仕事をしている日本人の方を1人選んで、年齢・経験年数・報酬などをご入力ください。報酬に関する説明書（1-4号）に使います。' + (note || '');
+}
+function _jpLoadPrev() {
+  if (!(formPartJp || formPart1Jp) || !caseId) return;
+  callRpc('form_company_jpcomp', { p_case_id: caseId })
+    .then(function(r){ return r.ok ? r.json() : null; })
+    .then(function(m){
+      if (!m || !m.response || typeof m.response !== 'object') return;
+      Object.keys(JP_KEYS).forEach(function(k){
+        var v = m.response[k], el = document.getElementById(JP_KEYS[k]);
+        if (el && v != null && v !== '' && !String(el.value || '').trim()) { el.value = v; try { el.dispatchEvent(new Event('change', {bubbles:true})); } catch(e) {} }
+      });
+      _jpRuleSync();
+      if (formPartJp) _jpInfo('<br>前にお伺いした内容が入っています。変わったところだけ直して送信してください。');
+      try { _updateReqRemain(); } catch(e) {}
+    })
+    .catch(function(e){ console.error('jpcomp prefill error (ignored):', e); });
+}
 // ver.20261201.01: 農業だけのリンク（part=nogyo）：11-1号の欄と直近ヒアリング日だけを送る（会社情報・雇用条件は送らない＝案シスを上書きしない）
 function _ngCollectOnly() {
   var d = { formPart: '農業 誓約書（11-1号）' };
@@ -4482,7 +4582,7 @@ function _tkBuildTabs() {
   cards.forEach(function(c){ if (c.classList.contains('tk-ss-card')) { panes[3].appendChild(c); used.push(c); } else if (c.classList.contains('tk-ss2-card')) { panes[4].appendChild(c); used.push(c); } else if (c.classList.contains('tk-kg-card')) { panes[5].appendChild(c); used.push(c); } });   // ver.20261019.01 ／ ver.20261130.01: 分野別
   pick(TK_TAB1, panes[0]); pick(TK_TAB2, panes[1]);
   cards.forEach(function(c){ if (used.indexOf(c) < 0) panes[2].appendChild(c); });
-  var labels = ['① 企業情報', '② 雇用条件', (type === 'company_tokutei2') ? '③ 2号に関するヒアリング' : '③ その他', '【自社支援】支援体制', '【自社支援】担当者・その他', '【分野別】介護'];
+  var labels = ['① 企業情報', (formPart1Jp ? '② 1-4号（比較対象日本人）' : '② 雇用条件'), (type === 'company_tokutei2') ? '③ 2号に関するヒアリング' : '③ その他', '【自社支援】支援体制', '【自社支援】担当者・その他', '【分野別】介護'];
   var bar = document.createElement('div');
   bar.id = 'tkTabBar';
   bar.style.cssText = 'display:flex;flex-wrap:wrap;gap:8px;margin:0 0 14px;';
@@ -4524,6 +4624,7 @@ function _tkBuildTabs() {
   _tkShowTab(0, false);
   if (formPartKg) { _kgApplyPartOnly(); return; }   // ver.20261130.01: 介護だけのリンク
   if (formPartNg) { _ngApplyPartOnly(); return; }   // ver.20261201.01: 農業だけのリンク
+  if (formPartJp) { _jpApplyPartOnly(); return; }   // ver.20261202.02: 比較対象日本人だけのリンク
   if (formPart) _tkApplyPart();
   else if (formPart3 || formNo3) _tkApplyPartTabs();   // ver.20261015.03
 }
@@ -4545,13 +4646,20 @@ function _tkApplyPartTabs() {
 function _tkApplyPart() {
   // ver.20261020.02: 自社支援のときは ①＋【自社支援】2タブを出す（②③は出さない）。委託なら①だけ（タブ表示は _tkApplyToggles）
   var _hasSS = !!document.querySelector('.tk-pane[data-tab="3"]');
-  document.querySelectorAll('.tk-tab').forEach(function(b){ var t = +b.getAttribute('data-tab'); if (t === 1 || t === 2 || t === 5 || (formPartSS && t === 0)) b.remove(); });
+  var _off1 = function(t){ return (t === 1 && !formPart1Jp) || t === 2 || t === 5 || (formPartSS && t === 0); };   // ver.20261202.02: 1jp は②（1-4号だけ）を残す
+  document.querySelectorAll('.tk-tab').forEach(function(b){ if (_off1(+b.getAttribute('data-tab'))) b.remove(); });
   document.querySelectorAll('.tk-pane').forEach(function(pn){
     var t = +pn.getAttribute('data-tab');
-    if (t === 1 || t === 2 || t === 5 || (formPartSS && t === 0)) { pn.setAttribute('data-part-off','1'); pn.style.display = 'none'; return; }   // ver.20261106.06: part=ss は①も出さない
+    if (_off1(t)) { pn.setAttribute('data-part-off','1'); pn.style.display = 'none'; return; }   // ver.20261106.06: part=ss は①も出さない
+    if (formPart1Jp && t === 1) {   // ver.20261202.02: ②は1-4号の欄だけ
+      _jpSetupCard(pn);
+      if (_hasSS) _tkPartNextBtn(pn, 3, '【自社支援】支援体制 へ進む →');
+      return;
+    }
     if (t !== 0) return;
     pn.style.display = '';
     var last = pn.lastElementChild; if (last && last.tagName === 'BUTTON') last.remove();   // 「② 雇用条件 へ進む」ボタン
+    if (formPart1Jp) { _tkPartNextBtn(pn, 1, '② 1-4号（比較対象日本人） へ進む →'); return; }
     if (_hasSS) {
       var nx = document.createElement('button'); nx.type = 'button'; nx.className = 'tk-next-3';
       nx.style.cssText = 'width:100%;padding:14px;margin:4px 0 16px;border-radius:12px;border:none;background:#4338ca;color:#fff;font-weight:800;font-size:15px;cursor:pointer;font-family:inherit;';
@@ -4564,6 +4672,12 @@ function _tkApplyPart() {
   var ins = document.getElementById('tkStdInsWrap'); if (ins) ins.style.display = 'none';
   _tkPartInfo();
 }
+function _tkPartNextBtn(pn, ix, txt) {   // ver.20261202.02
+  var nx = document.createElement('button'); nx.type = 'button'; if (ix === 3) nx.className = 'tk-next-3';
+  nx.style.cssText = 'width:100%;padding:14px;margin:4px 0 16px;border-radius:12px;border:none;background:#4338ca;color:#fff;font-weight:800;font-size:15px;cursor:pointer;font-family:inherit;';
+  nx.textContent = txt; nx.onclick = function(){ _tkShowTab(ix, true); };
+  pn.appendChild(nx);
+}
 function _tkPartInfo() {
   if (!formPart && !formPart3) return;
   var el = document.getElementById('infoBox'); if (!el) return;
@@ -4574,7 +4688,7 @@ function _tkPartInfo() {
     return;
   }
   if (formPartSS) { el.innerHTML = (nm ? '<span class="case-name">' + nm + '</span>' : '') + '🤝 <b>自社支援のヒアリング</b>：「【自社支援】支援体制」「【自社支援】担当者・その他」の2つのタブをご入力のうえ、送信してください。'; return; }   // ver.20261106.06
-  el.innerHTML = (nm ? '<span class="case-name">' + nm + '</span>' : '') + '🏢 <b>企業情報のご確認</b>：登録済みの内容を入力しています。<b>違うところだけ</b>直して、送信してください。' + (_ssOn() ? '<br>🤝 自社支援のため、<b>【自社支援】のタブ</b>もご入力ください。' : '');   // ver.20261020.02
+  el.innerHTML = (nm ? '<span class="case-name">' + nm + '</span>' : '') + '🏢 <b>企業情報のご確認</b>：登録済みの内容を入力しています。<b>違うところだけ</b>直して、送信してください。' + (formPart1Jp ? '<br>⚖️ 「② 1-4号（比較対象日本人）」もご入力ください（報酬に関する説明書に使います）。' : '') + (_ssOn() ? '<br>🤝 自社支援のため、<b>【自社支援】のタブ</b>もご入力ください。' : '');   // ver.20261020.02
 }
 function _tkShowTab(ix, scroll) {
   _tkTabCur = ix;
@@ -4737,7 +4851,7 @@ function _tkApplyToggles() {
   sh('utilityWrap', val('f-utilityProvided') === '有');
   var _expAri = (_tkAcceptExp === 'あり');
   sh('tkOfficersCard', !_expAri);
-  sh('tkJpCompCard', !_expAri);
+  sh('tkJpCompCard', !_expAri || !!formPartJp || !!formPart1Jp);   // ver.20261202.02: 比較対象日本人だけのリンクは受入経験に関係なく出す
   try { _ngApply(sh); } catch(_ng) {}   // ver.20261117.01 農業の誓約書
   try { _kgApply(); } catch(_kg) {}   // ver.20261130.01 介護 1-2号（就業場所ごと）
   // ver.20261019.01: 自社支援（登録支援機関なし＝自社支援。不明なら「支援の方法」を聞く）
@@ -4756,7 +4870,7 @@ function _tkApplyToggles() {
     document.querySelectorAll('.tk-next-3:not(.tk-next-skip5)').forEach(function(b){ b.style.display = _tkSsHidden() ? 'none' : ''; });
     document.querySelectorAll('.tk-next-4:not(.tk-next-skip5)').forEach(function(b){ b.style.display = _ssO ? '' : 'none'; });
     if (!formPartSS && ((_tkSsHidden() && _tkTabCur === 3) || (!_ssO && _tkTabCur === 4))) _tkShowTab(_tkSsHidden() ? 0 : 3, false);
-    if (formPart) { var _bar = document.getElementById('tkTabBar'); if (_bar) _bar.style.display = _tkSsHidden() ? 'none' : ''; try { _tkPartInfo(); } catch(_e) {} }   // ver.20261020.02
+    if (formPart) { var _bar = document.getElementById('tkTabBar'); if (_bar) _bar.style.display = (_tkSsHidden() && !formPart1Jp) ? 'none' : ''; try { _tkPartInfo(); } catch(_e) {} }   // ver.20261020.02
   }
   sh('renewCondWrap', val('f-contractRenewal') === '更新する場合があり得る');
   sh('shiftRowsField', val('f-shiftFlg') === 'あり');   // ver.20261029.01
@@ -4854,6 +4968,10 @@ function _tkPartTrim(d) {
     delete d[k];
   });
   d.formPart = '企業情報';
+  if (formPart1Jp) {   // ver.20261202.02: ①＋1-4号：1-4号の欄も送る
+    var _j = _jpCollectOnly(); delete _j.formPart; Object.assign(d, _j);
+    d.formPart = JP1_PART_NAME;
+  }
 }
 // ver.20261015.03: ③だけの確認用リンク（part=3）：③のタブの項目と2号の項目（t2〜）だけ送る（会社情報・雇用条件を上書きしない）
 function _tkPart3Trim(d) {
@@ -7296,6 +7414,7 @@ function collectData() {
   var t = type;
   if (formPartKg) return _kgCollectOnly();   // ver.20261130.01: 介護だけのリンク
   if (formPartNg) return _ngCollectOnly();   // ver.20261201.01: 農業だけのリンク
+  if (formPartJp) return _jpCollectOnly();   // ver.20261202.02: 比較対象日本人だけのリンク
   // ver.20260822: 家族滞在フォーム
   if ((t||'').indexOf('kazoku_') === 0) {
     var d = {};
@@ -8203,6 +8322,7 @@ function validate() {
 }
 function _validateInner() {
   if (formPartNg) return _ngValidate();   // ver.20261201.01: 農業だけのリンク：11-1号の欄だけ見る
+  if (formPartJp) return _jpValidate();   // ver.20261202.02: 比較対象日本人だけのリンク：比較対象日本人の欄だけ見る
   if (formPartKg) {   // ver.20261130.01: 介護だけのリンク：【分野別】介護タブの欄だけ見る
     if (!_kgOffices().length) return '就業場所が見つかりませんでした。このリンクを送った担当者までご連絡ください。';
     var _kgOks = document.querySelectorAll('#kgOfficeList input.kg-ok');
@@ -9063,6 +9183,10 @@ function confirmName(isMatch){
     } else if (formPartNg) {
       // ver.20261201.01: 農業だけのリンク：前の回答（会社フォーム全体）は読まない。前回の 11-1号は form_company_nogyo から入れる（_ngLoadField）
       _draftResponseId = '';
+    } else if (formPartJp) {
+      // ver.20261202.02: 比較対象日本人だけのリンク：前の回答は読まない。案シスの雇用条件セットに入っている比較対象日本人を入れて開く
+      _draftResponseId = '';
+      _jpLoadPrev();
     } else if (type === 'support_org') {
       callRpc('form_prefill_support_org', { p_org_id: caseId })
         .then(function(r){ return r.ok ? r.json() : null; })
@@ -9088,6 +9212,8 @@ function confirmName(isMatch){
             try { _tkAfterPrefill(m.response); } catch(e){}
           }
           _draftResponseId = (m && m.id && !(m.response && m.response.formPart === FORM_PART3_NAME)) ? String(m.id) : '';
+          if (m && m.response && ['企業情報', JP1_PART_NAME, '自社支援'].indexOf(m.response.formPart) < 0) _draftResponseId = '';   // ver.20261202.02: 1-4号だけ・介護だけ・農業だけの回答（未取込）を①の回答で上書きしない
+          if (formPart1Jp) _jpLoadPrev();   // ver.20261202.02: ①＋1-4号：空いている1-4号の欄に、雇用条件セットの前の値を入れる
           if (formPartSS && !(m && m.response && m.response.formPart === '自社支援')) _draftResponseId = '';   // ver.20261106.06: ①の回答を自社支援だけで上書きしない   // ver.20261015.03: ③だけの回答には上書きしない
           try { _tkApplyToggles(); } catch(e){}
           try { _tkPartInfo(); _updateReqRemain(); } catch(e){}
@@ -9500,7 +9626,7 @@ function prefillForm(resp) {
 (function(){
   if (typeof _isCompanyForm === 'undefined' || !_isCompanyForm) return;
   if (type === 'company_gijinkoku' || type === 'company_designated46') return;   // ver.20261201.07: 技人国・46号は雇用条件書の表示を出さない
-  if ((typeof formPart !== 'undefined' && formPart) || (typeof formPart3 !== 'undefined' && formPart3) || (typeof formPartKg !== 'undefined' && formPartKg) || (typeof formPartNg !== 'undefined' && formPartNg)) return;   // 企業情報だけ・③だけ・介護だけ・農業だけのリンクでは出さない
+  if ((typeof formPart !== 'undefined' && formPart) || (typeof formPart3 !== 'undefined' && formPart3) || (typeof formPartKg !== 'undefined' && formPartKg) || (typeof formPartNg !== 'undefined' && formPartNg) || (typeof formPartJp !== 'undefined' && formPartJp)) return;   // 企業情報だけ・③だけ・介護だけ・農業だけのリンクでは出さない
   window._p16Active = function(){ return !!document.getElementById('f-salaryMonthly'); };
   var $ = function(id){ return document.getElementById(id); };
   var v = function(id){ var e = $(id); return e ? String(e.value || '').trim() : ''; };
