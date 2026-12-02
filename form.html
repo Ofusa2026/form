@@ -222,7 +222,8 @@ html { scroll-padding-top: 70px; scroll-padding-bottom: 200px; }
 </div>
 
 <script>
-var FORM_VERSION = 'ver.20261201.14'; // 技人国・特定活動46号の企業ヒアリングを入力しやすく：案シスの会社情報を入れて開く・郵便番号→住所・無期なら契約更新を聞かない・金額の読み（＝○万円）・職種その他の職種名・単純作業は選んでから内容。途中保存／修正で技人国だけの23欄が戻らなかったのを直した。
+var FORM_VERSION = 'ver.20261202.01'; // 農業の誓約書（11-1号）：雇った人は日本人・外国人どちらでもよい（技能実習生も含む）・同じ1人を6か月以上、を書き足す
+// var FORM_VERSION = 'ver.20261201.14'; // 技人国・特定活動46号の企業ヒアリングを入力しやすく：案シスの会社情報を入れて開く・郵便番号→住所・無期なら契約更新を聞かない・金額の読み（＝○万円）・職種その他の職種名・単純作業は選んでから内容。途中保存／修正で技人国だけの23欄が戻らなかったのを直した。
 // var FORM_VERSION = 'ver.20261201.13'; // 登録支援機関ヒアリング：案シス・O-Linkで「本店と同じ」を外した事業所の項目は外した状態で開き、外した項目を送る。／ver.20261201.12: 登録支援機関ヒアリング：事業所の名簿は「本店と同じ」を外した名簿だけ送る（本店の名簿を写さない）。／ver.20261201.11: 技人国・特定活動46号の企業ヒアリング：関連する項目を同じ枠にまとめた（所在地→企業基本情報、カテゴリー判定＋書類アップロード、事業所・店舗・派遣→就業場所、雇用条件＋報酬の同等性）。
 // var FORM_VERSION = 'ver.20261201.10'; // 登録支援機関のヒアリング：事業所の支援体制に、項目ごとの「本店と同じ」（チェックを外した項目だけ入力）。
 // var FORM_VERSION = 'ver.20261201.09'; // 登録支援機関のヒアリング：支援を行う事業所が複数あれば、「支援体制」「担当者・その他」の上の事業所タブで選んで入力。
@@ -4087,8 +4088,8 @@ function _ngLoadField() {
     .catch(function(){ _tkApplyToggles(); });
 }
 var NG_TYPES = [
-  ['①ア', '①ア 会社で6か月以上雇った経験あり', '会社（法人）として、同じ人を6か月以上続けて雇った経験がある場合'],
-  ['①イ', '①イ 役員が個人事業主のときに雇った', '会社としての雇用経験は6か月未満だが、業務を執行する役員が個人事業主のときに、同じ人を6か月以上続けて雇った経験がある場合'],
+  ['①ア', '①ア 会社で6か月以上雇った経験あり', '会社（法人）として、同じ人を6か月以上続けて雇った経験がある場合（雇った人は日本人・外国人どちらでもかまいません。技能実習生も含みます）'],
+  ['①イ', '①イ 役員が個人事業主のときに雇った', '会社としての雇用経験は6か月未満だが、業務を執行する役員が個人事業主のときに、同じ人を6か月以上続けて雇った経験がある場合（雇った人は日本人・外国人どちらでもかまいません。技能実習生も含みます）'],
   ['②',   '② 労務管理の経験がある人がいる', '①に当たらないが、これに準ずる経験（労務管理の経験）がある人がいる場合（法人の場合は業務を執行する役員に限る）']
 ];
 function _ngCardHtml() {
@@ -4096,7 +4097,9 @@ function _ngCardHtml() {
   var h = '<div class="card tk-kg-card" id="tkNogyoCard" style="display:none;"><div class="section-title">農業分野の誓約書（11-1号）</div>';   // ver.20261201.01: 【分野別】タブへ
   h += '<div id="ngPrevWrap" style="display:none;font-size:12px;color:#1e3a8a;background:#eff6ff;border:1px solid #bfdbfe;border-radius:8px;padding:8px 10px;margin-bottom:10px;line-height:1.6;"><div id="ngPrevNote"></div>' +
        '<label style="display:flex;align-items:center;gap:8px;margin-top:6px;font-weight:700;cursor:pointer;"><input type="checkbox" id="f-nogyoOk" onchange="try{_updateReqRemain();}catch(e){}" style="width:18px;height:18px;"> 内容を確認しました（変わったところは直しました）</label></div>';
-  h += '<div style="font-size:11.5px;color:#166534;background:#f0fdf4;border:1px solid #bbf7d0;border-radius:8px;padding:8px 10px;margin-bottom:10px;line-height:1.6;">🌾 農業分野の誓約書（分野参考様式第11-1号）に書く内容です。<br>誓約書では「<b>過去5年以内</b>に、同じ人を<b>6か月以上続けて</b>雇った経験（またはこれに準ずる経験）」があることを書きます。当てはまるものを1つ選んでください。</div>';
+  h += '<div style="font-size:11.5px;color:#166534;background:#f0fdf4;border:1px solid #bbf7d0;border-radius:8px;padding:8px 10px;margin-bottom:10px;line-height:1.6;">🌾 農業分野の誓約書（分野参考様式第11-1号）に書く内容です。<br>誓約書では「<b>過去5年以内</b>に、同じ人を<b>6か月以上続けて</b>雇った経験（またはこれに準ずる経験）」があることを書きます。当てはまるものを1つ選んでください。'
+     // ver.20261202.01: 「日本人の従業員？外国人の従業員？」と聞かれないように（農業分野の運用要領：同一の労働者（技能実習生を含む。）。日本人・外国人の区別はない）
+     + '<div style="margin-top:6px;padding:6px 8px;background:#fff;border:1px solid #86efac;border-radius:6px;color:#14532d;">👤 <b>雇った人は、日本人・外国人どちらでもかまいません</b>（技能実習生も含みます）。<br>何人かの期間を合わせるのではなく、<b>同じ1人</b>を6か月以上続けて雇ったことが必要です。</div></div>';
   h += '<div class="field"><label>当てはまるもの<span class="req">*</span></label><select id="f-nogyoExpType" onchange="_tkApplyToggles()" style="' + inp + '"><option value="">---</option>';
   NG_TYPES.forEach(function(t){ h += '<option value="' + t[0] + '">' + t[1] + '</option>'; });
   h += '</select><div id="ngTypeDesc" style="display:none;font-size:11.5px;color:#4b5563;margin-top:6px;line-height:1.6;"></div></div>';
