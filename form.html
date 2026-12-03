@@ -223,7 +223,8 @@ html { scroll-padding-top: 70px; scroll-padding-bottom: 200px; }
 </div>
 
 <script>
-var FORM_VERSION = 'ver.20261202.03'; // 所属機関のフォーム：O-Linkの依頼で請求先が「大房行政書士法人より所属機関へ請求先を確認する」になっている会社だけ、最後に「申請費用のご請求先」（宛名・部署担当者・送付先メール）を聞く。送信時に依頼の請求先へ入れる（form_test ver.20261202.01〜02-test を本番に反映）
+var FORM_VERSION = 'ver.20261203.01'; // 居住費だけのリンク（part=kyoju・es=雇用条件セットの番号）：居住費控除の有無・月額と住居（支援計画書用）の欄だけを聞く。そのセットの今の値を入れて開き、居住費の欄だけ送る（案シスはそのセットだけ入れ替える）
+// var FORM_VERSION = 'ver.20261202.03'; // 所属機関のフォーム：O-Linkの依頼で請求先が「大房行政書士法人より所属機関へ請求先を確認する」になっている会社だけ、最後に「申請費用のご請求先」（宛名・部署担当者・送付先メール）を聞く。送信時に依頼の請求先へ入れる（form_test ver.20261202.01〜02-test を本番に反映）
 // var FORM_VERSION = 'ver.20261202.02'; // 比較対象日本人だけのリンク（part=jp）：報酬に関する説明書（1-4号）に書く欄だけを聞く（外国人の職務内容・比較対象日本人・手当の名前・賃金規程と規程に基づく報酬・理由）。前の雇用条件セットの値を入れて開き、比較対象日本人の欄だけ送る
 // var FORM_VERSION = 'ver.20261202.01'; // 農業の誓約書（11-1号）：雇った人は日本人・外国人どちらでもよい（技能実習生も含む）・同じ1人を6か月以上、を書き足す
 // var FORM_VERSION = 'ver.20261201.14'; // 技人国・特定活動46号の企業ヒアリングを入力しやすく：案シスの会社情報を入れて開く・郵便番号→住所・無期なら契約更新を聞かない・金額の読み（＝○万円）・職種その他の職種名・単純作業は選んでから内容。途中保存／修正で技人国だけの23欄が戻らなかったのを直した。
@@ -355,6 +356,9 @@ var formPartKg = (params.get('part') === 'kaigo' && type === 'company') ? 1 : 0;
 //   前回の回答は form_company_nogyo（companies.nogyo_exp_*）から読んで入れておく。送るのは 11-1号の欄と直近ヒアリング日だけ（会社情報・雇用条件は送らない）。
 // ver.20261202.02: part=jp →「比較対象日本人」だけ（1-4号）。案シスで取り込むと、会社の雇用条件セットの比較対象日本人の欄だけ入れ替える
 var formPartJp = (params.get('part') === 'jp' && type === 'company') ? 1 : 0;
+// ver.20261203.01: 居住費だけ（part=kyoju）。es＝会社の雇用条件セットの番号（0始まり）
+var formPartHs = (params.get('part') === 'kyoju' && type === 'company') ? 1 : 0;
+var hsEsIdx = String(params.get('es') || '').replace(/[^0-9]/g, '');
 var formPartNg = (params.get('part') === 'nogyo' && (type === 'company' || type === 'company_tokutei2')) ? 1 : 0;
 var _kgAppType = params.get('app') || '';   // 申請の種類（更新／認定／変更）。更新は本人も1号の数に含める
 // ver.20261014.07: part=12 →「① 企業情報」＋「② 雇用条件」の確認用リンク（通常のフォームに、案シスの会社情報を入れて開く）
@@ -366,7 +370,7 @@ var formPart3 = (params.get('part') === '3' && type === 'company_tokutei2') ? 1 
 var formNo3 = (params.get('part') === '12' && type === 'company_tokutei2') ? 1 : 0;
 var FORM_PART3_NAME = '2号に関するヒアリング';
 // 確認用リンクで出すタブ（0:① 1:② 2:③）
-function _tkTabOk(i) { if (formPartJp) return i === 1; if (formPartKg || formPartNg) return i === 5; if (formPartSS) return i === 3 || i === 4; if (formPart) return i === 0 || (formPart1Jp && i === 1); if (formPart3) return i === 2; if (formNo3) return i !== 2; return true; }
+function _tkTabOk(i) { if (formPartJp || formPartHs) return i === 1; if (formPartKg || formPartNg) return i === 5; if (formPartSS) return i === 3 || i === 4; if (formPart) return i === 0 || (formPart1Jp && i === 1); if (formPart3) return i === 2; if (formNo3) return i !== 2; return true; }
 // ver.20260812: 介護分野判定（URLパラメータ ?field=介護 で指定）
 var applicantField = params.get('field') || '';
 // ver.20260910: 推薦票の大房対応（suisen=self）のときだけ、ベトナム技能実習生の追加情報を表示（大房が推薦票を用意するため申請人に本国情報を聞く。旧仕様は企業対応で出しており逆だった）
@@ -4270,6 +4274,77 @@ function _jpLoadPrev() {
     })
     .catch(function(e){ console.error('jpcomp prefill error (ignored):', e); });
 }
+// ===== ver.20261203.01: 居住費だけのリンク（part=kyoju・es=雇用条件セットの番号）=====
+//   居住費控除のある雇用条件セットごとに、居住費の欄（控除の有無・月額・住居（支援計画書用）の住居形態・同居人数・広さ・内訳→実費相当の説明）だけを聞く。
+//   開くとき：form_company_housing で、そのセットの今の値を入れる。送るもの：居住費の欄と formPart・esIdx だけ（会社情報・ほかの雇用条件は送らない）。
+var HS_PART_NAME = '居住費';
+var HS_KEYS = { housingProvided:'f-housingProvided', deductHousing:'f-deductHousing', housingOwnership:'f-housingOwnership', cohabitants:'f-cohabitants',
+  actualCostDesc:'f-actualCostDesc', roomArea75:'f-roomArea75', bedroomArea45:'f-bedroomArea45' };
+var _hsSetName = '';
+function _hsCollectOnly() {
+  var d = { formPart: HS_PART_NAME, esIdx: hsEsIdx, esSetName: _hsSetName };
+  Object.keys(HS_KEYS).forEach(function(k){ d[k] = val(HS_KEYS[k]); });
+  if (d.housingProvided !== '有') { d.deductHousing = '0'; d.housingOwnership = ''; d.cohabitants = ''; d.actualCostDesc = ''; d.roomArea75 = ''; d.bedroomArea45 = ''; }
+  return d;
+}
+function _hsValidate() {
+  var req = ['housingProvided'];
+  if (val('f-housingProvided') === '有') req = req.concat(['deductHousing','housingOwnership','cohabitants','actualCostDesc']);
+  for (var i = 0; i < req.length; i++) {
+    var el = document.getElementById(HS_KEYS[req[i]]);
+    if (el && String(el.value || '').trim() === '') {
+      var lb = el.closest('.field') ? el.closest('.field').querySelector('label') : null;
+      try { el.scrollIntoView({behavior:'smooth', block:'center'}); el.focus(); } catch(e) {}
+      if (req[i] === 'actualCostDesc') return '「居住費の内訳」（月額家賃、または建築・購入費用と耐用年数）を入力してください。実費相当の説明が自動でできます。';
+      return '「' + (lb ? lb.textContent.replace(/[*＊]/g, '').replace(/未入力/g, '').trim() : '居住費') + '」を入力してください。';
+    }
+  }
+  return null;
+}
+function _hsApplyPartOnly() {
+  if (!formPartHs) return;
+  var bar = document.getElementById('tkTabBar'); if (bar) bar.style.display = 'none';
+  document.querySelectorAll('.tk-pane').forEach(function(pn){ if (+pn.getAttribute('data-tab') !== 1) { pn.setAttribute('data-part-off', '1'); pn.style.display = 'none'; } });
+  var p1 = document.querySelector('.tk-pane[data-tab="1"]');
+  var fOf = function(id){ var e = document.getElementById(id); return e ? e.closest('.field') : null; };
+  var fp = fOf('f-housingProvided'), wrap = document.getElementById('housingWrap'), hc = document.getElementById('tkHousingCard');
+  if (p1 && fp) {
+    var card = document.createElement('div'); card.className = 'card'; card.id = 'hsOnlyCard';
+    card.innerHTML = '<div class="section-title">居住費（給与から控除する額）</div><div style="font-size:12px;color:#6b7280;margin-bottom:10px;">住居を用意して居住費を給与から控除するかと、その月額を教えてください。<b style="color:#2563eb;">まだ決まっていなければ、予定・概算で大丈夫です。</b></div>';
+    card.appendChild(fp); if (wrap) card.appendChild(wrap);
+    p1.insertBefore(card, p1.firstChild);
+    [].slice.call(p1.children).forEach(function(c){ if (c !== card && c !== hc) c.remove(); });
+    if (hc) p1.appendChild(hc);
+  }
+  var dr = document.getElementById('btn-draft'); if (dr) dr.style.display = 'none';
+  _tkShowTab(1, false);
+  try { _tkApplyToggles(); } catch(e) {}
+  _hsInfo('');
+}
+function _hsInfo(note) {
+  var el = document.getElementById('infoBox'); if (!el) return;
+  var esc = function(t){ return String(t || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); };
+  el.style.background = '#eff6ff'; el.style.borderColor = '#bfdbfe'; el.style.color = '#1e3a8a';
+  el.innerHTML = (caseName ? '<span class="case-name">' + esc(caseName) + '</span>' : '') + '🏠 <b>居住費のご確認</b>' + (_hsSetName ? '（' + esc(_hsSetName) + '）' : '') + '：居住費控除の有無と月額、住居（住居形態・同居人数・広さ・費用）を教えてください。' + (note || '');
+}
+function _hsLoadPrev() {
+  if (!formPartHs || !caseId || hsEsIdx === '') return;
+  callRpc('form_company_housing', { p_case_id: caseId, p_es: parseInt(hsEsIdx, 10) })
+    .then(function(r){ return r.ok ? r.json() : null; })
+    .then(function(m){
+      if (!m || typeof m !== 'object') return;
+      _hsSetName = String(m.officeName || m.setName || '');
+      var rsp = (m.response && typeof m.response === 'object') ? m.response : {};
+      Object.keys(HS_KEYS).forEach(function(k){
+        var v = rsp[k], el = document.getElementById(HS_KEYS[k]);
+        if (el && v != null && v !== '' && !String(el.value || '').trim()) { el.value = v; try { el.dispatchEvent(new Event('change', {bubbles:true})); } catch(e) {} }
+      });
+      try { if (rsp.roomArea75 === '未確保') { var a = document.getElementById('hcRoom75cb'); if (a) a.checked = false; } if (rsp.bedroomArea45 === '未確保') { var b = document.getElementById('hcBed45cb'); if (b) b.checked = false; } } catch(e) {}
+      try { _tkApplyToggles(); _updateReqRemain(); } catch(e) {}
+      _hsInfo(Object.keys(rsp).length ? '<br>今の内容が入っています。変わったところだけ直して送信してください。' : '');
+    })
+    .catch(function(e){ console.error('housing prefill error (ignored):', e); });
+}
 // ver.20261201.01: 農業だけのリンク（part=nogyo）：11-1号の欄と直近ヒアリング日だけを送る（会社情報・雇用条件は送らない＝案シスを上書きしない）
 function _ngCollectOnly() {
   var d = { formPart: '農業 誓約書（11-1号）' };
@@ -4627,6 +4702,7 @@ function _tkBuildTabs() {
   if (formPartKg) { _kgApplyPartOnly(); return; }   // ver.20261130.01: 介護だけのリンク
   if (formPartNg) { _ngApplyPartOnly(); return; }   // ver.20261201.01: 農業だけのリンク
   if (formPartJp) { _jpApplyPartOnly(); return; }   // ver.20261202.02: 比較対象日本人だけのリンク
+  if (formPartHs) { _hsApplyPartOnly(); return; }   // ver.20261203.01: 居住費だけのリンク
   if (formPart) _tkApplyPart();
   else if (formPart3 || formNo3) _tkApplyPartTabs();   // ver.20261015.03
 }
@@ -7416,6 +7492,7 @@ function collectData() {
   var t = type;
   if (formPartKg) return _kgCollectOnly();   // ver.20261130.01: 介護だけのリンク
   if (formPartNg) return _ngCollectOnly();   // ver.20261201.01: 農業だけのリンク
+  if (formPartHs) return _hsCollectOnly();   // ver.20261203.01: 居住費だけのリンク
   if (formPartJp) return _jpCollectOnly();   // ver.20261202.02: 比較対象日本人だけのリンク
   // ver.20260822: 家族滞在フォーム
   if ((t||'').indexOf('kazoku_') === 0) {
@@ -8324,6 +8401,7 @@ function validate() {
 }
 function _validateInner() {
   if (formPartNg) return _ngValidate();   // ver.20261201.01: 農業だけのリンク：11-1号の欄だけ見る
+  if (formPartHs) return _hsValidate();   // ver.20261203.01: 居住費だけのリンク
   if (formPartJp) return _jpValidate();   // ver.20261202.02: 比較対象日本人だけのリンク：比較対象日本人の欄だけ見る
   if (formPartKg) {   // ver.20261130.01: 介護だけのリンク：【分野別】介護タブの欄だけ見る
     if (!_kgOffices().length) return '就業場所が見つかりませんでした。このリンクを送った担当者までご連絡ください。';
@@ -9185,6 +9263,10 @@ function confirmName(isMatch){
     } else if (formPartNg) {
       // ver.20261201.01: 農業だけのリンク：前の回答（会社フォーム全体）は読まない。前回の 11-1号は form_company_nogyo から入れる（_ngLoadField）
       _draftResponseId = '';
+    } else if (formPartHs) {
+      // ver.20261203.01: 居住費だけのリンク：前の回答は読まない。そのセットの今の居住費を入れて開く
+      _draftResponseId = '';
+      _hsLoadPrev();
     } else if (formPartJp) {
       // ver.20261202.02: 比較対象日本人だけのリンク：前の回答は読まない。案シスの雇用条件セットに入っている比較対象日本人を入れて開く
       _draftResponseId = '';
@@ -9628,7 +9710,7 @@ function prefillForm(resp) {
 (function(){
   if (typeof _isCompanyForm === 'undefined' || !_isCompanyForm) return;
   if (type === 'company_gijinkoku' || type === 'company_designated46') return;   // ver.20261201.07: 技人国・46号は雇用条件書の表示を出さない
-  if ((typeof formPart !== 'undefined' && formPart) || (typeof formPart3 !== 'undefined' && formPart3) || (typeof formPartKg !== 'undefined' && formPartKg) || (typeof formPartNg !== 'undefined' && formPartNg) || (typeof formPartJp !== 'undefined' && formPartJp)) return;   // 企業情報だけ・③だけ・介護だけ・農業だけのリンクでは出さない
+  if ((typeof formPart !== 'undefined' && formPart) || (typeof formPart3 !== 'undefined' && formPart3) || (typeof formPartKg !== 'undefined' && formPartKg) || (typeof formPartNg !== 'undefined' && formPartNg) || (typeof formPartJp !== 'undefined' && formPartJp) || (typeof formPartHs !== 'undefined' && formPartHs)) return;   // 企業情報だけ・③だけ・介護だけ・農業だけのリンクでは出さない
   window._p16Active = function(){ return !!document.getElementById('f-salaryMonthly'); };
   var $ = function(id){ return document.getElementById(id); };
   var v = function(id){ var e = $(id); return e ? String(e.value || '').trim() : ''; };
