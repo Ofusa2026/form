@@ -223,7 +223,8 @@ html { scroll-padding-top: 70px; scroll-padding-bottom: 200px; }
 </div>
 
 <script>
-var FORM_VERSION = 'ver.20261203.01'; // 居住費だけのリンク（part=kyoju・es=雇用条件セットの番号）：居住費控除の有無・月額と住居（支援計画書用）の欄だけを聞く。そのセットの今の値を入れて開き、居住費の欄だけ送る（案シスはそのセットだけ入れ替える）
+var FORM_VERSION = 'ver.20261204.01'; // 居住費だけのリンク：上の帯を「企業情報」から「居住費のご確認」に
+// var FORM_VERSION = 'ver.20261203.01'; // 居住費だけのリンク（part=kyoju・es=雇用条件セットの番号）：居住費控除の有無・月額と住居（支援計画書用）の欄だけを聞く。そのセットの今の値を入れて開き、居住費の欄だけ送る（案シスはそのセットだけ入れ替える）
 // var FORM_VERSION = 'ver.20261202.03'; // 所属機関のフォーム：O-Linkの依頼で請求先が「大房行政書士法人より所属機関へ請求先を確認する」になっている会社だけ、最後に「申請費用のご請求先」（宛名・部署担当者・送付先メール）を聞く。送信時に依頼の請求先へ入れる（form_test ver.20261202.01〜02-test を本番に反映）
 // var FORM_VERSION = 'ver.20261202.02'; // 比較対象日本人だけのリンク（part=jp）：報酬に関する説明書（1-4号）に書く欄だけを聞く（外国人の職務内容・比較対象日本人・手当の名前・賃金規程と規程に基づく報酬・理由）。前の雇用条件セットの値を入れて開き、比較対象日本人の欄だけ送る
 // var FORM_VERSION = 'ver.20261202.01'; // 農業の誓約書（11-1号）：雇った人は日本人・外国人どちらでもよい（技能実習生も含む）・同じ1人を6か月以上、を書き足す
@@ -9108,6 +9109,7 @@ var TYPE_LABELS = {
 // 名前確認モーダル: caseNameがあれば最初に表示し、確認後にフォーム表示
 function _initFormBody(){
   var info = TYPE_LABELS[type];
+  if (info && typeof formPartHs !== 'undefined' && formPartHs) info = { cat:'居住費のご確認', kind:'', catClass:info.catClass, kindClass:'' };   // ver.20261204.01: 居住費だけのリンクは帯も「居住費のご確認」
   if (info) {
     var b = '<span class="form-type-badge ' + info.catClass + '">' + info.cat + '</span>';
     if (info.kind) b += '<span class="form-type-badge ' + info.kindClass + '">' + info.kind + '</span>';
