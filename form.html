@@ -223,7 +223,8 @@ html { scroll-padding-top: 70px; scroll-padding-bottom: 200px; }
 </div>
 
 <script>
-var FORM_VERSION = 'ver.20261207.01'; // JAIM：中小企業カテゴリーの要件（資本金3億円以下／従業員300人以下）を選ぶ前から表示 // 旧: ver.20261204.02; // WeChat（微信）対応：微信の中で開いたら上に「ブラウザで開く」の案内（中国語・日本語）。Androidの微信ではファイルを全部から選べるように。種類・拡張子のないファイルは中身から判定して付け直してから送る
+var FORM_VERSION = 'ver.20261207.02'; // 【自社支援】のタブが出ない（タブの組み立ての1行がコメントに入っていた）のを直した
+// var FORM_VERSION = 'ver.20261207.01'; // JAIM：中小企業カテゴリーの要件（資本金3億円以下／従業員300人以下）を選ぶ前から表示 // 旧: ver.20261204.02; // WeChat（微信）対応：微信の中で開いたら上に「ブラウザで開く」の案内（中国語・日本語）。Androidの微信ではファイルを全部から選べるように。種類・拡張子のないファイルは中身から判定して付け直してから送る
 // var FORM_VERSION = 'ver.20261204.01'; // 居住費だけのリンク：上の帯を「企業情報」から「居住費のご確認」に
 // var FORM_VERSION = 'ver.20261203.01'; // 居住費だけのリンク（part=kyoju・es=雇用条件セットの番号）：居住費控除の有無・月額と住居（支援計画書用）の欄だけを聞く。そのセットの今の値を入れて開き、居住費の欄だけ送る（案シスはそのセットだけ入れ替える）
 // var FORM_VERSION = 'ver.20261202.03'; // 所属機関のフォーム：O-Linkの依頼で請求先が「大房行政書士法人より所属機関へ請求先を確認する」になっている会社だけ、最後に「申請費用のご請求先」（宛名・部署担当者・送付先メール）を聞く。送信時に依頼の請求先へ入れる（form_test ver.20261202.01〜02-test を本番に反映）
@@ -4665,7 +4666,8 @@ function _tkBuildTabs() {
   var bar = document.createElement('div');
   bar.id = 'tkTabBar';
   bar.style.cssText = 'display:flex;flex-wrap:wrap;gap:8px;margin:0 0 14px;';
-  var act = [0, 1]; if (panes[5].children.length) act.push(5); if (panes[2].children.length) act.push(2);   // ver.20261130.01: 分野別は ② のすぐ後 if (panes[3].children.length) act.push(3); if (panes[4].children.length) act.push(4);   // ver.20261019.01
+  var act = [0, 1]; if (panes[5].children.length) act.push(5); if (panes[2].children.length) act.push(2);   // ver.20261130.01: 分野別は ② のすぐ後
+  if (panes[3].children.length) act.push(3); if (panes[4].children.length) act.push(4);   // ver.20261019.01 ／ ver.20261207.01: 上の行のコメントに入ってしまい【自社支援】のタブが出ていなかったのを直した
   var n = act.length;
   for (var ai = 0; ai < n; ai++) {
     var i = act[ai];
