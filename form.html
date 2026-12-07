@@ -223,7 +223,11 @@ html { scroll-padding-top: 70px; scroll-padding-bottom: 200px; }
 </div>
 
 <script>
-var FORM_VERSION = 'ver.20261207.02'; // 【自社支援】のタブが出ない（タブの組み立ての1行がコメントに入っていた）のを直した
+var FORM_VERSION = 'ver.20261207.06'; // JAIM：製造品の品番（分かれば）を聞く。納品書は写真と同じ品番だと早いと案内
+// var FORM_VERSION = 'ver.20261207.05'; // JAIM：中小企業割引（資本金か従業員数かで書類を出し分け・従業員数）、正会員団体割引、担当者の連絡先・請求書メール・口座振替依頼書の送付先、育成就労の予定（上乗せ要件の案内）、ほかの製造品の追加、写真を出せないときの案内
+// var FORM_VERSION = 'ver.20261207.04'; // 工業製品製造業（JAIM）：質問と書類のアップロードを1ページに（type=jaim&folder=）。素材・加工・設備はボタンで選ぶ、会社の規模は「はい／いいえ／わからない」。書類は答えに合わせて出し、その場でドライブへ
+// var FORM_VERSION = 'ver.20261207.03'; // 工業製品製造業（JAIM）：最初に入会状況を聞く・JAIMの証明書類テンプレート（①製造品 ②完成品 ③設備）に合わせた質問・産業分類の番号ごとの注意・書類の案内。企業フォームの【分野別】タブにも出せる（jaim=ask）。前回の内容を入れて確認だけ（form_company_jaim）
+// var FORM_VERSION = 'ver.20261207.02'; // 【自社支援】のタブが出ない（タブの組み立ての1行がコメントに入っていた）のを直した
 // var FORM_VERSION = 'ver.20261207.01'; // JAIM：中小企業カテゴリーの要件（資本金3億円以下／従業員300人以下）を選ぶ前から表示 // 旧: ver.20261204.02; // WeChat（微信）対応：微信の中で開いたら上に「ブラウザで開く」の案内（中国語・日本語）。Androidの微信ではファイルを全部から選べるように。種類・拡張子のないファイルは中身から判定して付け直してから送る
 // var FORM_VERSION = 'ver.20261204.01'; // 居住費だけのリンク：上の帯を「企業情報」から「居住費のご確認」に
 // var FORM_VERSION = 'ver.20261203.01'; // 居住費だけのリンク（part=kyoju・es=雇用条件セットの番号）：居住費控除の有無・月額と住居（支援計画書用）の欄だけを聞く。そのセットの今の値を入れて開き、居住費の欄だけ送る（案シスはそのセットだけ入れ替える）
@@ -4540,9 +4544,10 @@ function _kgApply() {
   }
   // ver.20261201.01: 【分野別】タブは介護（就業場所ごと）と農業（所属機関ごと）の両方で使う
   var ngon = (typeof _ngShow === 'function') && _ngShow();
-  var on = (kon && !!card) || ngon;
+  var jmon = (typeof _jmAsk !== 'undefined') && _jmAsk && !!document.getElementById('tkJaimCard');   // ver.20261207.03: 工業製品製造業（JAIM）
+  var on = (kon && !!card) || ngon || jmon;
   if (!card && !document.getElementById('tkNogyoCard')) return;
-  var lbl = '【分野別】' + [(kon && card) ? '介護' : '', ngon ? '農業' : ''].filter(Boolean).join('・');
+  var lbl = '【分野別】' + [(kon && card) ? '介護' : '', ngon ? '農業' : '', jmon ? '工業製品' : ''].filter(Boolean).join('・');
   var tb0 = document.querySelector('.tk-tab[data-tab="5"]'); if (tb0 && on && tb0.firstChild && tb0.firstChild.nodeType === 3) tb0.firstChild.nodeValue = lbl;
   document.querySelectorAll('.tk-next-5').forEach(function(b){ if (on) b.textContent = lbl + ' へ進む →'; });
   var tb = document.querySelector('.tk-tab[data-tab="5"]'); if (tb) tb.style.display = on ? '' : 'none';
@@ -5232,6 +5237,7 @@ function buildCompanyForm() {
     '</div>' +
   '</div>' +
   _ngCardHtml() +   // ver.20261117.01: 農業分野の誓約書（11-1号）誓約事項３（分野が農業のときだけ表示）
+  (_jmAsk ? _jmCardsHtml(true) : '') +   // ver.20261207.03: 工業製品製造業（JAIM）。案シスで付けたとき（jaim=ask）だけ【分野別】タブに
 
   '<div class="card"><div class="section-title">雇用条件</div>' +
     '<div class="sub-label">【給与】</div>' +
@@ -6861,97 +6867,421 @@ function buildCompanyDesignated9Form() {
 }
 
 
-// JAIM専用ヒアリングフォーム（type=jaim）
+// ===== ver.20261207.04: JAIM（工業製品製造業）の質問と書類アップロードを1ページに =====
+//   type=jaim&company=<会社ID>&name=<会社名>&folder=<ドライブのフォルダID>
+//   ・答えやすいように、素材・加工・設備はボタンで選ぶ（その他だけ文字）。会社の規模は「はい／いいえ／わからない」
+//   ・書類は答えに合わせて出し分け、その場でドライブへ（6-3号フォームと同じGAS）。案シスには jaim_dataup として通知
+//   ・企業フォームの【分野別】タブ（jaim=ask）は書類のアップロードなし（質問だけ）
+//   ・保存する列は今までと同じ（companies.jaim_*）。素材・加工・設備は「、」でつないだ文で入れる
+document.addEventListener('change', function(e){ var id = (e.target && e.target.id) || ''; if (/^f-jaim/.test(id) && typeof _jmApply === 'function') _jmApply(); });
+var _jmAsk = (params.get('jaim') === 'ask') && (type === 'company' || type === 'company_tokutei2');
+var JM_FOLDER = (type === 'jaim') ? (params.get('folder') || '') : '';
+var JM_IDS = {
+  jaimMemberStatus:'f-jaimMemberStatus', jaimCompanySize:'f-jaimCompanySize', jaimIndustryCode:'f-jaimIndustryCode',
+  jaimProductName:'f-jaimProductName', jaimMaterial:'f-jaimMaterial', jaimProductFeature:'f-jaimProductFeature',
+  jaimFinalProductName:'f-jaimFinalProductName', jaimFinalProductDesc:'f-jaimFinalProductDesc',
+  jaimEquipmentPurpose:'f-jaimEquipmentPurpose', jaimProcess:'f-jaimProcess', jaimHpUrl:'f-jaimHpUrl',
+  jaimBranchOfficeFlag:'f-jaimBranchOfficeFlag', jaimBranchOfficeName:'f-jaimBranchOfficeName', jaimBranchOfficeZip:'f-jaimBranchOfficeZip',
+  jaimBranchOfficeAddress:'f-jaimBranchOfficeAddress', jaimBranchOfficeContact:'f-jaimBranchOfficeContact', jaimBranchOfficeTel:'f-jaimBranchOfficeTel',
+  // ver.20261207.05: 年会費の割引・連絡先・育成就労・ほかの製造品
+  jaimSmeBasis:'f-jaimSmeBasis', jaimEmployeeCount:'f-jaimEmployeeCount', jaimMemberOrg:'f-jaimMemberOrg', jaimMemberOrgName:'f-jaimMemberOrgName',
+  jaimContactDept:'f-jaimContactDept', jaimContactTel:'f-jaimContactTel', jaimContactEmail1:'f-jaimContactEmail1', jaimContactEmail2:'f-jaimContactEmail2',
+  jaimMailTo:'f-jaimMailTo', jaimIkusei:'f-jaimIkusei', jaimOtherProducts:'f-jaimOtherProducts', jaimProductNo:'f-jaimProductNo'
+};
+var JM_CHIPS = {
+  material: { id:'f-jaimMaterial', l:['鉄・鋼','ステンレス','アルミ','銅・真ちゅう','樹脂（プラスチック）','ゴム','紙・段ボール','布・繊維'] },
+  process:  { id:'f-jaimProcess', l:['切削（旋盤・マシニング）','プレス','板金・曲げ','溶接','鋳造','鍛造','熱処理','めっき','塗装','研磨','成形（射出・押出）','組立','検査'] },
+  equip:    { id:'f-jaimEquipmentPurpose', l:['NC旋盤','マシニングセンタ','プレス機','溶接機・溶接ロボット','鋳造機','鍛造機','熱処理炉','めっき槽・めっきライン','塗装ブース','研磨機','射出成形機','組立ライン'] }
+};
+// 産業分類番号ごとの注意（経済産業省「工業製品製造業分野で対象となる産業分類」2025年12月版・JAIM 書き方見本より）
+var JM_CODE_NOTES = [
+  [/^2462|^2464/, '⚠️ めっき業です。<b>処理前と処理後の写真</b>・<b>作業指示書</b>・<b>工場全体の見取り図</b>が必要です（下の書類に出ています）。表面処理鋼材の製造は対象外です。'],
+  [/^2469/, '⚠️ 2469 は<b>アルミニウム陽極酸化処理業に限り</b>対象です。'],
+  [/^2446/, '⚠️ 2446 は<b>高圧ガス用溶接容器・バルク貯槽の製造に限り</b>対象です。'],
+  [/^2499/, '⚠️ 2499 は<b>ドラム缶の更生業に限り</b>対象です。'],
+  [/^2299/, '⚠️ 2299 は<b>鉄粉の製造に限り</b>対象です。'],
+  [/^2431/, '⚠️ 2431 は<b>バルブ・コックの製造は対象外</b>です。'],
+  [/^3299/, '⚠️ 3299 は<b>RPF製造業に限り</b>対象です。']
+];
+function _jmE(s){ return String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+function _jmCodeNoteHtml(code){
+  code = String(code || '').replace(/[^\d]/g, '');
+  if (!code) return '';
+  var out = []; JM_CODE_NOTES.forEach(function(n){ if (n[0].test(code)) out.push(n[1]); });
+  return out.join('<br>');
+}
+function _jmCss(){
+  if (document.getElementById('jmCss')) return;
+  var st = document.createElement('style'); st.id = 'jmCss';
+  st.textContent = '.jm-ch{display:flex;flex-wrap:wrap;gap:8px}.jm-ch button{flex:1 1 30%;min-height:48px;padding:10px 8px;border-radius:12px;border:2px solid #e2e8f0;background:#fff;color:#0f2040;font-size:14px;font-weight:700;cursor:pointer;font-family:inherit;line-height:1.35}'
+    + '.jm-ch button.on{border-color:#0f766e;background:#0f766e;color:#fff}.jm-ch.col button{flex:1 1 100%;text-align:left;padding:12px 14px}.jm-ch.two button{flex:1 1 40%}'
+    + '.jm-chips{display:flex;flex-wrap:wrap;gap:7px}.jm-chips label{display:inline-flex;align-items:center;gap:5px;padding:8px 12px;border:1.5px solid #cbd5e1;border-radius:99px;background:#fff;font-size:13.5px;font-weight:600;color:#334155;cursor:pointer;user-select:none}'
+    + '.jm-chips label.on{border-color:#0f766e;background:#ecfdf5;color:#065f46}.jm-chips input{display:none}'
+    + '.jm-q{font-size:14px;font-weight:800;color:#0f2040;margin:4px 0 8px;line-height:1.5}.jm-hint{font-size:12px;color:#64748b;margin:-4px 0 8px;line-height:1.6}';
+  document.head.appendChild(st);
+}
+// 1つ選ぶボタン（値は hidden の input に入る＝今までの保存・復元のしくみがそのまま使える）
+function _jmChoice(id, opts, col){
+  var h = '<input type="hidden" id="' + id + '"><div class="jm-ch' + (col ? ' ' + (col === true ? 'col' : col) : '') + '" data-for="' + id + '">';
+  opts.forEach(function(o){ h += '<button type="button" data-v="' + _jmE(o[0]) + '" onclick="_jmPick(\'' + id + '\',this.getAttribute(\'data-v\'))">' + o[1] + '</button>'; });
+  return h + '</div>';
+}
+function _jmPick(id, v){ var e = document.getElementById(id); if (!e) return; e.value = (e.value === v) ? '' : v; try { _formDirty = true; } catch(x) {} _jmApply(); try { _updateReqRemain(); } catch(x) {} }
+// いくつでも選べるボタン（＋その他）
+var _jmTouched = {};
+function _jmChipsHtml(key, q, hint){
+  var c = JM_CHIPS[key], h = '<div class="field"><div class="jm-q">' + q + '<span class="req">*</span></div>' + (hint ? '<div class="jm-hint">' + hint + '</div>' : '');
+  h += '<input type="hidden" id="' + c.id + '"><div class="jm-chips" data-key="' + key + '">';
+  c.l.forEach(function(x){ h += '<label><input type="checkbox" value="' + _jmE(x) + '" onchange="_jmChip(\'' + key + '\')">' + _jmE(x) + '</label>'; });
+  h += '</div><input type="text" id="jmOther_' + key + '" placeholder="その他（あれば）" oninput="_jmChip(\'' + key + '\')" style="margin-top:8px;"></div>';
+  return h;
+}
+function _jmChip(key){ _jmTouched[key] = 1; try { _formDirty = true; } catch(x) {} _jmApply(); }
+function _jmChipSync(key){
+  var c = JM_CHIPS[key], box = document.querySelector('.jm-chips[data-key="' + key + '"]'), hid = document.getElementById(c.id), oth = document.getElementById('jmOther_' + key);
+  if (!box || !hid) return;
+  var cbs = box.querySelectorAll('input[type=checkbox]');
+  if (!_jmTouched[key]) {   // まだ触っていない：保存されている文（「、」区切り）からボタンを戻す
+    var parts = String(hid.value || '').split(/[、,，]\s*/).map(function(s){ return s.trim(); }).filter(Boolean), rest = [];
+    parts.forEach(function(p){ var hit = false; [].forEach.call(cbs, function(cb){ if (cb.value === p) { cb.checked = true; hit = true; } }); if (!hit) rest.push(p); });
+    if (oth && rest.length && !oth.value) oth.value = rest.join('、');
+  }
+  var vals = [].filter.call(cbs, function(cb){ return cb.checked; }).map(function(cb){ return cb.value; });
+  if (oth && oth.value.trim()) vals.push(oth.value.trim());
+  hid.value = vals.join('、');
+  [].forEach.call(cbs, function(cb){ cb.parentNode.classList.toggle('on', cb.checked); });
+}
+function _jmPlating(){ return /^(2462|2464|2469)/.test(String(val('f-jaimIndustryCode') || '')) || /めっき/.test(val('f-jaimProcess') + val('f-jaimEquipmentPurpose')); }
+// 欄（inTab＝企業フォームの【分野別】タブの中。そのときは書類のアップロードを出さない）
+function _jmCardsHtml(inTab) {
+  _jmCss();
+  var cls = 'card jm-card' + (inTab ? ' tk-kg-card' : ''), st = inTab ? ' style="display:none;"' : '';
+  var box = function(bg, bd, col, html){ return '<div style="background:' + bg + ';border:1px solid ' + bd + ';border-radius:10px;padding:10px 12px;margin-bottom:12px;font-size:12.5px;line-height:1.7;color:' + col + ';">' + html + '</div>'; };
+  var h = '';
+  h += '<div class="' + cls + '" id="tkJaimCard"' + st + '><div class="section-title">🏭 JAIMへの入会について</div>';
+  h += '<div id="jmPrevWrap" style="display:none;font-size:12px;color:#1e3a8a;background:#eff6ff;border:1px solid #bfdbfe;border-radius:8px;padding:8px 10px;margin-bottom:10px;line-height:1.6;"><div id="jmPrevNote"></div>'
+     + '<label style="display:flex;align-items:center;gap:8px;margin-top:6px;font-weight:700;cursor:pointer;"><input type="checkbox" id="f-jaimOk" style="width:18px;height:18px;"> 内容を確認しました（変わったところは直しました）</label></div>';
+  h += box('#f5f3ff', '#ddd6fe', '#4c1d95', '工業製品製造業で特定技能の方を受け入れる<b>工場</b>は、<b>JAIM（一般社団法人 工業製品製造技能人材機構）</b>への入会が必要です（工場ごと・審査に2〜3か月）。<br>入会の書類は<b>大房で作成</b>します。分かる範囲でお答えください（<b>選ぶだけ</b>の質問がほとんどです）。');
+  h += '<div class="field"><div class="jm-q">JAIMに入会していますか？<span class="req">*</span></div>' + _jmChoice('f-jaimMemberStatus', [['未入会','まだ入会していない'],['手続中','入会の手続き中'],['入会済み','入会済み（名簿に載っている）'],['わからない','わからない']], 'two') + '</div>';
+  h += '<div id="jmStatusNote" style="display:none;font-size:12.5px;line-height:1.7;padding:8px 10px;border-radius:8px;margin-top:-4px;"></div>';
+  h += '<div class="field jm-need" style="margin-top:14px;"><div class="jm-q">育成就労（2027年4月から）でも外国人を受け入れる予定はありますか？<span class="req">*</span></div><div class="jm-hint">JAIMの申請で「使う制度」を選ぶのに使います。特定技能は最初から入っています。</div>'
+     + _jmChoice('f-jaimIkusei', [['はい','はい'],['いいえ','いいえ'],['未定','まだ決めていない']]) + '</div>';
+  h += '</div>';
+  h += '<div class="' + cls + '" id="tkJaimOfficeCard"' + st + '><div class="section-title">🏭 外国人の方が働く場所</div>';
+  h += '<div class="field"><div class="jm-q">働くのは本社ですか？<span class="req">*</span></div>' + _jmChoice('f-jaimBranchOfficeFlag', [['本社','本社'],['本社以外の工場・事業所','別の工場・事業所']]) + '</div>';
+  h += '<div id="jmBranchWrap" style="display:none;">';
+  h += field('f-jaimBranchOfficeName','工場の名前','text',true,'例: 第二工場');
+  h += field('f-jaimBranchOfficeAddress','工場の住所','text',true,'例: 愛知県名古屋市○○区○○町1-2-3');
+  h += '<div class="grid2">' + field('f-jaimBranchOfficeZip','郵便番号','text',true,'例: 123-4567') + field('f-jaimBranchOfficeTel','工場の電話番号','tel',true,'例: 052-000-0000') + '</div>';
+  h += '</div>';
+  h += '</div>';
+  h += '<div class="' + cls + '" id="tkJaimContactCard"' + st + '><div class="section-title">📮 JAIMの手続きのご担当者</div>';
+  h += '<div class="jm-hint" style="margin:0 0 12px;">JAIMへの申請に、ご担当者の連絡先と、<b>年会費の請求書を受け取るメールアドレス</b>を書きます。</div>';
+  h += '<div class="grid2">' + field('f-jaimBranchOfficeContact','お名前','text',true,'例: 山田 太郎') + field('f-jaimContactDept','部署','text',false,'例: 総務部') + '</div>';
+  h += field('f-jaimContactTel','電話番号','tel',true,'例: 052-000-0000');
+  h += field('f-jaimContactEmail1','メールアドレス（年会費の請求書が届きます）','email',true,'例: soumu@example.co.jp');
+  h += field('f-jaimContactEmail2','2つ目のメールアドレス（あれば）','email',false,'例: keiri@example.co.jp');
+  h += '<div class="jm-hint">※ 携帯電話会社のメール（@docomo.ne.jp など）は、請求書が届かないことがあるのでおすすめしません。</div>';
+  h += '<div class="field jm-need"><div class="jm-q">年会費の「口座振替依頼書」を郵送する先は？<span class="req">*</span></div><div class="jm-hint">JAIMから紙で届きます（2年目からの年会費の引き落とし用）。</div>'
+     + _jmChoice('f-jaimMailTo', [['本社','本社'],['働く工場','働く工場'],['その他','ほかの住所']]) + '<input type="text" id="jmMailToOther" placeholder="郵便番号・住所・宛名" oninput="_jmApply()" style="display:none;margin-top:8px;"></div>';
+  h += '</div>';
+  h += '<div class="' + cls + ' jm-need" id="tkJaimSizeCard"' + st + '><div class="section-title">🏢 会社の規模</div>';
+  h += '<div class="field"><div class="jm-q">資本金が3億円以下、または従業員が300人以下ですか？<span class="req">*</span></div><div class="jm-hint">どちらか1つに当てはまれば「はい」です（JAIMの年会費が中小企業の金額になります）。</div>'
+     + _jmChoice('f-jaimCompanySize', [['中小企業','はい'],['大企業','いいえ'],['確認中','わからない']]) + '</div>';
+  h += '<div id="jmSmeWrap" style="display:none;"><div class="field"><div class="jm-q">どちらに当てはまりますか？<span class="req">*</span></div><div class="jm-hint">証明に出す書類が変わります。両方に当てはまるときは「資本金」が簡単です（個人事業主の方は「従業員の数」）。</div>'
+     + _jmChoice('f-jaimSmeBasis', [['資本金','資本金が3億円以下'],['従業員数','従業員が300人以下']], 'col') + '</div>';
+  h += '<div id="jmEmpWrap" style="display:none;">' + field('f-jaimEmployeeCount','いつも働いている従業員の数（人）','number',true,'例: 45') + '<div class="jm-hint" style="margin-top:-6px;">JAIMの「従業員数証明書（様式5）」に書きます（大房で作成）。</div></div></div>';
+  h += '<div class="field" style="margin-top:14px;"><div class="jm-q">JAIMの正会員の業界団体に入っていますか？<span class="req">*</span></div><div class="jm-hint">入っていると年会費が安くなります。例：日本ゴム工業会、全日本プラスチック製品工業連合会、日本印刷産業連合会 など。<a href="https://www.jaim-skill.or.jp/about/?stt_lang=ja" target="_blank" rel="noopener" style="color:#1d4ed8;font-weight:700;">▶ 正会員の団体の一覧</a></div>'
+     + _jmChoice('f-jaimMemberOrg', [['はい','はい'],['いいえ','いいえ'],['わからない','わからない']]) + '</div>';
+  h += '<div id="jmOrgWrap" style="display:none;">' + field('f-jaimMemberOrgName','入っている団体の名前','text',true,'例: 一般社団法人日本ゴム工業会') + '</div>';
+  h += '</div>';
+  h += '<div class="' + cls + ' jm-need" id="tkJaimProductCard"' + st + '><div class="section-title">🔩 つくっているもの</div>';
+  h += '<div class="jm-hint" style="margin:0 0 12px;">外国人の方が作業するもので、<b>この1年以内に出荷したもの</b>をお書きください。</div>';
+  h += field('f-jaimProductName','つくっているもの（製造品）の名前','text',true,'例: 自動車用のブラケット（金属部品）');
+  h += field('f-jaimProductNo','品番（分かれば）','text',false,'例: AB-1234（納品書に書いてある品番）');
+  h += '<div class="jm-hint" style="margin-top:-6px;">写真と<b>同じ品番</b>の納品書があると、JAIMの確認が早く進みます。</div>';
+  h += field('f-jaimFinalProductName','それは最後に何に使われますか？','text',true,'例: 乗用車／エアコン／建設機械');
+  h += field('f-jaimFinalProductDesc','どの部分に使われますか？（分かれば）','text',false,'例: エンジンまわり、車体の骨組み');
+  h += _jmChipsHtml('material', '主な素材は？（いくつでも）');
+  h += _jmChipsHtml('process', 'どんな加工をしていますか？（いくつでも）');
+  h += field('f-jaimProductFeature','特徴（分かれば）','text',false,'例: 0.1mm単位の精度、さびにくい表面処理');
+  h += '<input type="hidden" id="f-jaimOtherProducts"><div id="jmOtherList"></div>';
+  h += '<button type="button" onclick="_jmOtherAdd()" style="width:100%;padding:11px;border:1.5px dashed #0f766e;border-radius:10px;background:#fff;color:#0f766e;font-weight:800;font-size:13.5px;cursor:pointer;font-family:inherit;">＋ ほかにも外国人の方がつくる製造品があれば追加</button>';
+  h += '<div class="jm-hint" style="margin-top:6px;">JAIMの証明書類は製造品ごとに作ります。ほかの製造品の写真・納品書も、下の書類の欄に一緒に追加してください。</div>';
+  h += '</div>';
+  h += '<div class="' + cls + ' jm-need" id="tkJaimEquipCard"' + st + '><div class="section-title">🏭 使っている設備</div>';
+  h += _jmChipsHtml('equip', 'つくるときに使う設備は？（いくつでも）');
+  h += '<div class="field"><div class="jm-q">分かれば、産業分類の番号（4けた）</div><div class="jm-hint">分からなければ空のままで大丈夫です（大房で確認します）。<a href="https://www.jaim-skill.or.jp/entry/classification/?stt_lang=ja" target="_blank" rel="noopener" style="color:#1d4ed8;font-weight:700;">▶ 番号の一覧</a></div>'
+     + '<input type="text" id="f-jaimIndustryCode" inputmode="numeric" maxlength="4" placeholder="例: 2464" oninput="_jmApply()"><div id="jmCodeNote" style="display:none;font-size:12px;line-height:1.7;margin-top:6px;padding:8px 10px;border-radius:8px;background:#fff7ed;border:1px solid #fed7aa;color:#9a3412;"></div></div>';
+  h += field('f-jaimHpUrl','会社のホームページ（あれば）','text',false,'例: https://www.example.co.jp');
+  h += '</div>';
+  if (!inTab) h += '<div class="card jm-card" id="tkJaimDocCard"><div class="section-title">📎 書類のアップロード</div><div id="jmDocIntro"></div><div id="jmDocList"></div></div>';
+  return h;
+}
+// ---- 書類（答えに合わせて出す） ----
+var JM_DOCS = {
+  photo:  { fn:'製造品の写真', l:'つくっているもの（製造品）の写真', how:'製品を1つだけ机などに置き、<b>近くから明るく</b>。角度を変えて2〜3枚あると確実です。製造品が2つ以上あるときは、全部の写真をここに。<br>🔒 取引先との約束などで<b>どうしても写真を出せない</b>ときは、その理由を書いた書類（様式は自由）で代えられます。大房にご相談ください。' },
+  photo2: { fn:'製造品の写真（処理前・処理後）', l:'めっき・表面処理の<b>前</b>と<b>後</b>の写真', how:'同じ製品の、<b>処理する前</b>と<b>処理した後</b>を1枚ずつ。' },
+  final:  { fn:'完成品の写真・カタログ', l:'最後に使われる製品（完成品）の写真・カタログ', how:'製造品が使われる製品の写真・カタログ・図など。<b>無ければ空のままで大丈夫</b>です（大房で準備します）。' },
+  equip:  { fn:'設備の写真', l:'使っている設備の写真', how:'設備の<b>全体</b>と、<b>作業している手元</b>（製品をセットしているところ等）が写っているもの。' },
+  inv:    { fn:'納品書', l:'この1年以内の納品書など（金額が分かるもの）', how:'上の製造品（できれば<b>写真と同じ品番</b>）を出荷したことが分かる<b>納品書・請求書・注文書</b>（写真・PDFどちらでも）。<br>取引先の名前・住所・担当者は<b>黒塗りでかまいません</b>。自社名・日付・品名・数量・金額は見えるように。' },
+  sheet:  { fn:'作業指示書', l:'作業指示書（納品書と同じ注文のもの）', how:'納品書と同じ品番・数量の<b>作業指示書・製造指示書</b>。' },
+  layout: { fn:'工場全体の見取り図', l:'工場全体の見取り図（めっきラインの場所が分かるもの）', how:'工場の配置図・レイアウト図。手書きに印を付けたものでも大丈夫です。' },
+  emp:    { fn:'従業員数が分かる書類', l:'従業員の数が分かる書類', how:'<b>給与所得・退職所得等の所得税徴収高計算書</b> または <b>労働保険 概算・増加概算・確定保険料申告書</b>の写し（直近のもの・どちらか1つ）。' },
+  toki:   { fn:'履歴事項全部証明書または決算書', l:'履歴事項全部証明書 または 資本金が分かる決算書', how:'<b>履歴事項全部証明書</b>（発行から3か月以内）か、資本金が分かる<b>決算書</b>のどちらか1つ（写し・PDFで大丈夫です）。' },
+  orgcert:{ fn:'業界団体の会員証', l:'業界団体の会員証など（あれば）', how:'団体によっては会員証などの提出が要ります。手元にあればお出しください（無ければ空のままで大丈夫です。大房で確認します）。' },
+  meibo:  { fn:'JAIM受入可能事業所名簿', l:'JAIMの受入可能事業所名簿（今回の工場が載っているページ）', how:'JAIMポータルの名簿のページの<b>スクリーンショット</b>かPDF。' }
+};
+// ---- ほかの製造品（名前・使われる製品・分類番号）。保存は1行1製品の文 ----
+var _jmOtherRows = [];
+function _jmOtherAdd(v){ _jmOtherRows.push(v || {n:'', f:'', c:''}); _jmOtherRender(); }
+function _jmOtherDel(i){ _jmOtherRows.splice(i, 1); _jmOtherRender(); _jmOtherSync(); }
+function _jmOtherRender(){
+  var box = document.getElementById('jmOtherList'); if (!box) return;
+  box.innerHTML = _jmOtherRows.map(function(r, i){
+    return '<div style="border:1.5px solid #e2e8f0;border-radius:12px;padding:10px 12px;margin-bottom:10px;background:#f8fafc;">'
+      + '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;"><b style="font-size:13px;color:#0f2040;">製造品 ' + (i + 2) + '</b><button type="button" onclick="_jmOtherDel(' + i + ')" style="border:none;background:none;color:#dc2626;font-size:12px;font-weight:700;cursor:pointer;">✕ 消す</button></div>'
+      + '<input type="text" placeholder="製造品の名前（例: 金属製ステー）" value="' + _jmE(r.n) + '" oninput="_jmOtherRows[' + i + '].n=this.value;_jmOtherSync()" style="margin-bottom:6px;">'
+      + '<input type="text" placeholder="最後に何に使われるか（例: 建設機械）" value="' + _jmE(r.f) + '" oninput="_jmOtherRows[' + i + '].f=this.value;_jmOtherSync()" style="margin-bottom:6px;">'
+      + '<input type="text" inputmode="numeric" maxlength="4" placeholder="産業分類の番号（分かれば）" value="' + _jmE(r.c) + '" oninput="_jmOtherRows[' + i + '].c=this.value;_jmOtherSync()"></div>';
+  }).join('');
+}
+function _jmOtherSync(){
+  var h = document.getElementById('f-jaimOtherProducts'); if (!h) return;
+  h.value = _jmOtherRows.filter(function(r){ return (r.n || r.f || r.c); }).map(function(r){ return '製造品：' + (r.n || '') + '／使われる製品：' + (r.f || '') + (r.c ? '／分類：' + r.c : ''); }).join('\n');
+  try { _formDirty = true; } catch(e) {}
+}
+var _jmOtherLoaded = false;
+function _jmOtherFromHidden(){
+  if (_jmOtherLoaded || _jmOtherRows.length) return;
+  var v = val('f-jaimOtherProducts'); if (!v) return;
+  _jmOtherLoaded = true;
+  String(v).split('\n').forEach(function(line){
+    var m = line.match(/製造品：([^／]*)(?:／使われる製品：([^／]*))?(?:／分類：(\d*))?/);
+    if (m) _jmOtherRows.push({n:m[1] || '', f:m[2] || '', c:m[3] || ''});
+  });
+  _jmOtherRender();
+}
+function _jmUwanose(){
+  var codes = [String(val('f-jaimIndustryCode') || '')].concat(_jmOtherRows.map(function(r){ return String(r.c || ''); }));
+  var ik = val('f-jaimIkusei') === 'はい';
+  return codes.some(function(c){ return /^(11|15|484)/.test(c) || (ik && /^(19|2465|3299)/.test(c)); });
+}
+function _jmDocNeed(){
+  var s = val('f-jaimMemberStatus'), pl = _jmPlating(), out = [];
+  if (!s) return out;
+  if (s === '入会済み') return [{k:'meibo', req:1}];
+  out.push({k:'photo', req:1});
+  if (pl) out.push({k:'photo2', req:1});
+  out.push({k:'final', req:0}, {k:'equip', req:1}, {k:'inv', req:1}, {k:'sheet', req:pl ? 1 : 0});
+  if (pl) out.push({k:'layout', req:1});
+  if (val('f-jaimCompanySize') === '中小企業') {
+    var b = val('f-jaimSmeBasis');
+    if (b === '資本金') out.push({k:'toki', req:1});
+    else if (b === '従業員数') out.push({k:'emp', req:1});
+  }
+  if (val('f-jaimMemberOrg') === 'はい') out.push({k:'orgcert', req:0});
+  return out;
+}
+var _jmFiles = {}, _jmOpen = {}, _jmBusy = 0;
+function _jmDocRender(){
+  var box = document.getElementById('jmDocList'); if (!box) return;
+  if (typeof _t2ccAttCss === 'function') _t2ccAttCss();
+  var need = _jmDocNeed(), intro = document.getElementById('jmDocIntro');
+  if (!need.length) { box.innerHTML = ''; if (intro) intro.innerHTML = '<div class="jm-hint">上の「JAIMに入会していますか？」を選ぶと、出していただく書類が出ます。</div>'; return; }
+  var done = need.filter(function(n){ return (_jmFiles[n.k] || []).length; }).length;
+  if (intro) intro.innerHTML = '<div class="jm-hint" style="margin:0 0 10px;">📷 スマホで撮った写真で大丈夫です。選ぶと<b>すぐに保存</b>されます。そろわない書類は、<b>あとから同じURLで</b>足せます。<br>出した書類：<b>' + done + ' / ' + need.length + '</b></div>';
+  if (!_jmOpen._init) { _jmOpen._init = 1; var f0 = need.filter(function(n){ return !(_jmFiles[n.k] || []).length; })[0]; if (f0) _jmOpen[f0.k] = true; }
+  var h = '';
+  need.forEach(function(n){
+    var a = JM_DOCS[n.k], files = _jmFiles[n.k] || [], has = files.length > 0, busy = !!_jmFiles['_busy_' + n.k];
+    h += '<div class="t2u-row' + (has ? ' has-file' : '') + (_jmOpen[n.k] ? ' open' : '') + '" data-k="' + n.k + '">';
+    h += '<div class="t2u-head" onclick="_jmOpen[\'' + n.k + '\']=!_jmOpen[\'' + n.k + '\'];_jmDocRender();"><span class="t2u-label">' + a.l + (n.req ? ' <span class="req">*</span>' : '<span style="font-size:11px;color:#64748b;font-weight:600;">（あれば）</span>') + '</span>'
+       + '<span class="t2u-status' + (busy ? ' busy' : (has ? ' ready' : '')) + '">' + (busy ? '⏳ 保存中…' : (has ? '✓ 済（' + files.length + '）' : 'まだ')) + '</span><span class="t2u-chev">▼</span></div>';
+    h += '<div class="t2u-body"><div class="t2u-how">' + a.how + '</div>';
+    files.forEach(function(f, i){
+      h += '<div class="t2u-pv">' + (f.preview ? '<img src="' + f.preview + '" alt="">' : '<div class="t2u-file">📄 ' + _jmE(f.orig || f.name) + '</div>') + '<button type="button" class="t2u-rm" title="外す" onclick="_jmFileRemove(\'' + n.k + '\',' + i + ')">×</button></div>';
+    });
+    h += '<div class="t2u-drop"' + (has ? ' style="padding:12px;"' : '') + '><input type="file" accept="image/*,image/heic,image/heif,application/pdf" multiple onchange="_jmUpload(\'' + n.k + '\',this)"><div class="t2u-drop-t">' + (has ? '➕ 追加' : '📷 タップして写真・PDFを追加') + '</div>' + (has ? '' : '<div class="t2u-drop-h">JPG / PNG / PDF（1つ20MBまで）</div>') + '</div>';
+    h += '<div class="jm-up-st" style="font-size:11.5px;margin-top:6px;"></div></div></div>';
+  });
+  box.innerHTML = h;
+}
+function _jmFileRemove(k, i){ if (_jmFiles[k]) _jmFiles[k].splice(i, 1); try { _formDirty = true; } catch(e) {} _jmDocRender(); }
+function _jmNotify(fileName, docLabel, url, folder){
+  var co = String(caseId || '').replace(/^co_/, '');
+  return fetch(SUPABASE_URL + '/rest/v1/rpc/upload_notify', { method:'POST', headers:{'Content-Type':'application/json','apikey':SUPABASE_KEY,'Authorization':'Bearer '+SUPABASE_KEY},
+    body: JSON.stringify({ p_payload:{ company_id:co, company_name:caseName || '', folder_id:folder || null, file_count:1, file_names:fileName, doc_label:docLabel, drive_url:url || null, source:'jaim_dataup' } }) }).catch(function(){});
+}
+function _jmUpload(k, input){
+  var files = input && input.files; if (!files || !files.length) return;
+  var a = JM_DOCS[k], list = _jmFiles[k] = _jmFiles[k] || [], arr = Array.prototype.slice.call(files), ng = [];
+  try { input.value = ''; } catch(e) {}
+  _jmBusy++; _jmFiles['_busy_' + k] = 1; _jmOpen[k] = true; _jmDocRender();
+  var pv = function(f){ try { return /^image\/(png|jpe?g|gif|webp)$/i.test(f.type || '') ? URL.createObjectURL(f) : ''; } catch(e) { return ''; } };
+  var say = function(t){ var e = document.querySelector('#jmDocList .t2u-row[data-k="' + k + '"] .jm-up-st'); if (e) { e.textContent = t; e.style.color = '#6b7280'; } };
+  var safe = String(caseId || '').replace(/[^\w\-]+/g, '_');
+  var finish = function(){
+    _jmBusy = Math.max(0, _jmBusy - 1); delete _jmFiles['_busy_' + k];
+    if (list.length) { var nx = _jmDocNeed().filter(function(n){ return !(_jmFiles[n.k] || []).length; })[0]; _jmOpen[k] = false; if (nx) _jmOpen[nx.k] = true; }
+    try { _formDirty = true; } catch(e) {}
+    _jmDocRender();
+    if (ng.length) { var e = document.querySelector('#jmDocList .t2u-row[data-k="' + k + '"] .jm-up-st'); if (e) { e.textContent = '⚠️ ' + ng.join('／'); e.style.color = '#dc2626'; } }
+  };
+  var i = 0;
+  var next = function(){
+    if (i >= arr.length) { finish(); return; }
+    var f = arr[i++]; say('保存中…（' + i + '/' + arr.length + '）');
+    if (f.size > 20 * 1024 * 1024) { ng.push(f.name + '：20MB以下にしてください'); next(); return; }
+    if (!safe) { list.push({ name:f.name, orig:f.name, preview:pv(f), sample:1 }); next(); return; }   // 見本（会社の指定なし）は保存しない
+    var n = list.length + 1, fileName = 'JAIM_' + a.fn + (n > 1 ? '_' + n : '') + '.' + _t2ccExt(f.name);
+    if (JM_FOLDER) {
+      _t2ccB64(f).then(function(b64){
+        return _t2ccToDrive(JM_FOLDER, b64, fileName, f.type).then(function(j){
+          var url = _t2ccDriveUrl(j);
+          list.push({ name:fileName, orig:f.name, folder:JM_FOLDER, drive:1, url:url, at:new Date().toISOString(), preview:pv(f) });
+          return _jmNotify(fileName, a.fn, url, JM_FOLDER);
+        });
+      }).then(next, function(e){ ng.push(f.name + '：保存できませんでした（' + String(e && e.message || e).slice(0, 40) + '）'); next(); });
+      return;
+    }
+    var path = safe + '/jaim/' + Date.now() + '_' + k + '_' + f.name.replace(/[^\w.\-]+/g, '_');
+    fetch(SUPABASE_URL + '/storage/v1/object/irai-docs/' + path.split('/').map(encodeURIComponent).join('/'), { method:'POST', headers:{'apikey':SUPABASE_KEY,'Authorization':'Bearer '+SUPABASE_KEY,'Content-Type':f.type || 'application/octet-stream'}, body:f })
+      .then(function(res){ if (!res.ok) { ng.push(f.name + '：失敗（' + res.status + '）'); next(); return; } list.push({ name:fileName, orig:f.name, path:path, drive:0, at:new Date().toISOString(), preview:pv(f) }); _jmNotify(fileName, a.fn, '', ''); next(); })
+      .catch(function(){ ng.push(f.name + '：通信エラー'); next(); });
+  };
+  next();
+}
+function _jmFilesOut(){
+  var out = {};
+  _jmDocNeed().forEach(function(n){ var fl = _jmFiles[n.k] || []; if (fl.length) out[n.k] = fl.filter(function(f){ return !f.sample; }).map(function(f){ var o = { name:f.name, doc:JM_DOCS[n.k].fn }; if (f.orig) o.orig = f.orig; if (f.url) o.url = f.url; if (f.path) o.path = f.path; if (f.folder) o.folder = f.folder; return o; }); });
+  return out;
+}
+function _jmFilesRestore(obj){
+  if (!obj || typeof obj !== 'object') return;
+  Object.keys(obj).forEach(function(k){ if (JM_DOCS[k] && Array.isArray(obj[k])) _jmFiles[k] = obj[k].map(function(f){ return { name:f.name, orig:f.orig, url:f.url, path:f.path, folder:f.folder, drive:f.url ? 1 : 0 }; }); });
+  _jmDocRender();
+}
+// ---- 表示の切り替え ----
+function _jmShow() { return type === 'jaim' || (_jmAsk && !!document.getElementById('tkJaimCard')); }
+function _jmApply() {
+  if (!document.getElementById('tkJaimCard')) return;
+  var ch2 = '';
+  ['material','process','equip'].forEach(_jmChipSync);
+  var on = _jmShow(), s = val('f-jaimMemberStatus'), need = on && s !== '入会済み';
+  var sh = function(id, v){ var e = document.getElementById(id); if (e) e.style.display = v ? '' : 'none'; };
+  ['tkJaimCard','tkJaimOfficeCard','tkJaimContactCard','tkJaimDocCard'].forEach(function(id){ sh(id, on); });
+  document.querySelectorAll('.jm-need').forEach(function(c){ c.style.display = need ? '' : 'none'; });
+  sh('jmBranchWrap', on && val('f-jaimBranchOfficeFlag') === '本社以外の工場・事業所');
+  var _sme = need && val('f-jaimCompanySize') === '中小企業';
+  sh('jmSmeWrap', _sme); sh('jmEmpWrap', _sme && val('f-jaimSmeBasis') === '従業員数'); sh('jmOrgWrap', need && val('f-jaimMemberOrg') === 'はい');
+  (function(){ var mo = document.getElementById('jmMailToOther'), mt = document.getElementById('f-jaimMailTo'); if (!mo || !mt) return;
+    var isO = (mt.value === 'その他' || (mt.value && ['本社','働く工場'].indexOf(mt.value) < 0));
+    if (isO && mt.value !== 'その他') { if (!mo.value) mo.value = mt.value; mt.value = 'その他'; document.querySelectorAll('.jm-ch[data-for="f-jaimMailTo"] button').forEach(function(b){ b.classList.toggle('on', b.getAttribute('data-v') === 'その他'); }); }   // 保存された住所を戻す
+    mo.style.display = (need && isO) ? '' : 'none'; })();
+  _jmOtherFromHidden();
+  sh('jmPrevWrap', on && !!_jmPrev);
+  document.querySelectorAll('.jm-ch').forEach(function(g){ var v = val(g.getAttribute('data-for')); g.querySelectorAll('button').forEach(function(b){ b.classList.toggle('on', b.getAttribute('data-v') === v); }); });
+  var n = document.getElementById('jmStatusNote');
+  if (n) {
+    var msg = '', bg = '#f0fdf4', bd = '#bbf7d0', col = '#166534';
+    if (s === '入会済み') msg = '✅ 入会済みのときは、<b>働く場所</b>と<b>JAIMの名簿</b>だけで大丈夫です。名簿は工場ごとなので、今回の工場が載っているかご確認ください。';
+    else if (s === '手続中') { msg = '⏳ 名簿に載ったら、名簿のページもお送りください。下の質問は、JAIMに出した内容でお答えください。'; bg = '#eff6ff'; bd = '#bfdbfe'; col = '#1e3a8a'; }
+    else if (s === '未入会' || s === 'わからない') { msg = '📝 下の質問と書類をもとに、大房でJAIMの入会書類を作ります。<br>※ 前の「製造業特定技能外国人材受入れ協議・連絡会」だけに入っていて、JAIMへの移行の手続きをしていない場合も「まだ入会していない」です。'; bg = '#fffbeb'; bd = '#fde68a'; col = '#92400e'; }
+    n.innerHTML = msg; n.style.display = (on && msg) ? '' : 'none'; n.style.background = bg; n.style.border = '1px solid ' + bd; n.style.color = col;
+  }
+  if (need && _jmUwanose()) ch2 = 'ℹ️ この産業分類' + (val('f-jaimIkusei') === 'はい' ? '（育成就労も使う場合）' : '') + 'は、JAIMの<b>上乗せ要件の書類</b>が追加で要ります。内容は大房からご案内します。';
+  var cn = document.getElementById('jmCodeNote'), ch = [_jmCodeNoteHtml(val('f-jaimIndustryCode')), ch2].filter(Boolean).join('<br>');
+  if (cn) { cn.innerHTML = ch; cn.style.display = (need && ch) ? '' : 'none'; }
+  var pn = document.getElementById('jmPrevNote');
+  if (pn && _jmPrev) { var d = String(_jmPrev.hearing_date || '').replace(/-/g, '/'); pn.innerHTML = '📝 前にお聞きした内容' + (d ? '（' + d + '）' : '') + 'を入れています。変わっていなければそのまま、変わっていれば直してください。'; }
+  _jmDocRender();
+  if (_tkTabsOn) { try { _kgApply(); } catch(e) {} }
+}
+// 前回の回答（companies.jaim_*）を入れる。途中保存・送信済みの回答が入っている欄はそのまま
+var _jmPrev = null, _jmPrevTried = false;
+function _jmLoadPrev() {
+  if (_jmPrevTried || !caseId || !document.getElementById('tkJaimCard') || !_jmShow()) return;
+  _jmPrevTried = true;
+  callRpc('form_company_jaim', { p_case_id: caseId })
+    .then(function(r){ return r.ok ? r.json() : null; })
+    .then(function(v){
+      if (!v || typeof v !== 'object') return;
+      var any = false;
+      Object.keys(JM_IDS).forEach(function(k){ var e = document.getElementById(JM_IDS[k]); if (e && v[k] && !String(e.value || '').trim()) { e.value = v[k]; any = true; } });
+      var b = document.getElementById('f-jaimBranchOfficeFlag');
+      if (b && (b.value === 'あり' || b.value === 'なし')) b.value = (b.value === 'あり') ? '本社以外の工場・事業所' : '本社';
+      if (any && v.hearing_date) _jmPrev = v;
+      _jmApply(); try { _updateReqRemain(); } catch(e) {}
+    })
+    .catch(function(e){ console.error('jaim prev load error (ignored):', e); });
+}
+function _jmValidate() {
+  if (!_jmShow() || !document.getElementById('tkJaimCard')) return null;
+  var go = function(id, msg){ var e = document.getElementById(id); if (e && e.type === 'hidden') e = document.querySelector('.jm-ch[data-for="' + id + '"]') || (e.nextElementSibling) || e; try { if (_tkTabsOn && typeof _tkPaneOf === 'function') { var t = _tkPaneOf(e); if (t >= 0 && t !== _tkTabCur) _tkShowTab(t, false); } e.scrollIntoView({behavior:'smooth', block:'center'}); if (e.focus) e.focus(); } catch(x) {} return msg; };
+  if (_jmBusy > 0) return '書類を保存しています。終わるまでお待ちください。';
+  if (_jmPrev && !(document.getElementById('f-jaimOk') || {}).checked) return go('f-jaimOk', '前回の内容を確認して、「内容を確認しました」にチェックしてください。');
+  var s = val('f-jaimMemberStatus');
+  if (!s) return go('f-jaimMemberStatus', '「JAIMに入会していますか？」を選んでください。');
+  var fl = val('f-jaimBranchOfficeFlag');
+  if (!fl) return go('f-jaimBranchOfficeFlag', '「働くのは本社ですか？」を選んでください。');
+  if (fl === '本社以外の工場・事業所') {
+    var bo = [['f-jaimBranchOfficeName','工場の名前'],['f-jaimBranchOfficeAddress','工場の住所'],['f-jaimBranchOfficeZip','郵便番号'],['f-jaimBranchOfficeTel','工場の電話番号']];
+    for (var i = 0; i < bo.length; i++) if (!val(bo[i][0])) return go(bo[i][0], '「' + bo[i][1] + '」を入力してください。');
+  }
+  if (!val('f-jaimBranchOfficeContact')) return go('f-jaimBranchOfficeContact', 'ご担当者の「お名前」を入力してください。');
+  if (!val('f-jaimContactTel')) return go('f-jaimContactTel', 'ご担当者の「電話番号」を入力してください。');
+  var em = val('f-jaimContactEmail1');
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em)) return go('f-jaimContactEmail1', '「メールアドレス（年会費の請求書が届きます）」を正しく入力してください。');
+  if (val('f-jaimContactEmail2') && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(val('f-jaimContactEmail2'))) return go('f-jaimContactEmail2', '「2つ目のメールアドレス」を正しく入力してください。');
+  if (s === '入会済み') return null;
+  if (!val('f-jaimIkusei')) return go('f-jaimIkusei', '「育成就労でも受け入れる予定はありますか？」を選んでください。');
+  var mt = val('f-jaimMailTo'); if (!mt) return go('f-jaimMailTo', '「口座振替依頼書を郵送する先」を選んでください。');
+  if (mt === 'その他' && !String((document.getElementById('jmMailToOther') || {}).value || '').trim()) return go('jmMailToOther', '口座振替依頼書を郵送する住所を入力してください。');
+  if (!val('f-jaimCompanySize')) return go('f-jaimCompanySize', '「資本金が3億円以下、または従業員が300人以下ですか？」を選んでください。');
+  if (val('f-jaimCompanySize') === '中小企業' && !val('f-jaimSmeBasis')) return go('f-jaimSmeBasis', '「資本金が3億円以下」か「従業員が300人以下」かを選んでください。');
+  if (val('f-jaimCompanySize') === '中小企業' && val('f-jaimSmeBasis') === '従業員数' && !(parseInt(val('f-jaimEmployeeCount'), 10) > 0)) return go('f-jaimEmployeeCount', '「いつも働いている従業員の数」を入力してください。');
+  if (!val('f-jaimMemberOrg')) return go('f-jaimMemberOrg', '「JAIMの正会員の業界団体に入っていますか？」を選んでください。');
+  if (val('f-jaimMemberOrg') === 'はい' && !val('f-jaimMemberOrgName')) return go('f-jaimMemberOrgName', '「入っている団体の名前」を入力してください。');
+  if (!val('f-jaimProductName')) return go('f-jaimProductName', '「つくっているもの（製造品）の名前」を入力してください。');
+  if (!val('f-jaimFinalProductName')) return go('f-jaimFinalProductName', '「それは最後に何に使われますか？」を入力してください。');
+  if (!val('f-jaimMaterial')) return go('f-jaimMaterial', '「主な素材」を1つ以上選んでください（無ければ「その他」に書いてください）。');
+  if (!val('f-jaimProcess')) return go('f-jaimProcess', '「どんな加工をしていますか？」を1つ以上選んでください。');
+  if (!val('f-jaimEquipmentPurpose')) return go('f-jaimEquipmentPurpose', '「使う設備」を1つ以上選んでください。');
+  var code = String(val('f-jaimIndustryCode') || '');
+  if (code && !/^\d{4}$/.test(code)) return go('f-jaimIndustryCode', '産業分類の番号は4けたの数字で入力してください（分からなければ空で大丈夫です）。');
+  return null;
+}
+function _jmCollect(d) {
+  if (!_jmShow() || !document.getElementById('tkJaimCard')) return d;
+  _jmApply();
+  var s = val('f-jaimMemberStatus'), fl = val('f-jaimBranchOfficeFlag');
+  Object.keys(JM_IDS).forEach(function(k){ d[k] = val(JM_IDS[k]); });
+  d.jaimBranchOfficeFlag = fl === '本社以外の工場・事業所' ? 'あり' : (fl === '本社' ? 'なし' : '');
+  if (fl !== '本社以外の工場・事業所') { d.jaimBranchOfficeName = ''; d.jaimBranchOfficeZip = ''; d.jaimBranchOfficeAddress = ''; d.jaimBranchOfficeTel = ''; }
+  if (d.jaimCompanySize === '確認中') d.jaimCompanySize = '';
+  if (d.jaimCompanySize !== '中小企業') { d.jaimSmeBasis = ''; d.jaimEmployeeCount = ''; }
+  if (d.jaimSmeBasis !== '従業員数') d.jaimEmployeeCount = '';
+  if (d.jaimMemberOrg !== 'はい') d.jaimMemberOrgName = '';
+  if (d.jaimMailTo === 'その他') d.jaimMailTo = String((document.getElementById('jmMailToOther') || {}).value || '').trim();
+  _jmOtherSync(); d.jaimOtherProducts = val('f-jaimOtherProducts');
+  // 証明書類に書く文（大房が直す前の下書き）：用途は完成品から
+  if (d.jaimFinalProductName) d.jaimProductPurpose = d.jaimFinalProductName + (d.jaimFinalProductDesc ? '（' + d.jaimFinalProductDesc + '）' : '') + 'に使われる部品・製品';
+  d.jaimAgreement = d.jaimIndustryCode ? '確認済み' : '';
+  if (s === '入会済み') ['jaimProductNo','jaimSmeBasis','jaimEmployeeCount','jaimMemberOrg','jaimMemberOrgName','jaimMailTo','jaimIkusei','jaimOtherProducts','jaimCompanySize','jaimIndustryCode','jaimProductName','jaimMaterial','jaimProductPurpose','jaimProductFeature','jaimFinalProductName','jaimFinalProductDesc','jaimEquipmentPurpose','jaimProcess','jaimHpUrl','jaimAgreement'].forEach(function(k){ delete d[k]; });   // 入会済みは前の内容を消さない
+  var fo = _jmFilesOut(); if (Object.keys(fo).length) d.jaimFiles = fo;
+  var t = new Date(); d.jaimHearingDate = t.getFullYear() + '-' + ('0' + (t.getMonth() + 1)).slice(-2) + '-' + ('0' + t.getDate()).slice(-2);
+  if (_jmPrev) d.jaimPrevConfirmed = '確認済み';
+  return d;
+}
+
+// JAIM専用ヒアリングフォーム（type=jaim）　ver.20261207.03: 部品（_jmCardsHtml）を使う
 function buildJaimOnlyForm() {
-  return (
-  // JAIM カード①: 基本情報（企業規模・年会費）
-  '<div class="card"><div class="section-title">📦 JAIM：基本情報</div>' +
-    '<p style="font-size:13px;color:#6b7280;margin-bottom:14px;line-height:1.7;">企業規模カテゴリーをお選びください。<br>基本は<strong>大企業カテゴリー</strong>となり、下記いずれかを証明できる場合のみ<strong>中小企業カテゴリー</strong>を選択できます。</p>' +
-    '<div style="background:#f9fafb;border:1px solid #e5e7eb;border-radius:10px;padding:10px 14px;margin:-6px 0 14px;font-size:13px;line-height:1.8;color:#374151;">' +
-      '<ol style="padding-left:1.4em;margin:0;">' +
-        '<li>資本金の額又は出資の総額が <strong>3億円以下</strong> の会社</li>' +
-        '<li>常時使用する従業員の数が <strong>300人以下</strong> の会社及び個人</li>' +
-      '</ol>' +
-    '</div>' +
-
-    '<div class="field">' +
-    '<label>企業規模カテゴリー<span class="req">*</span></label>' +
-    '<select id="f-jaimCompanySize" onchange="updateJaimFee()">' +
-      '<option value="">---</option>' +
-      '<option value="大企業">大企業</option>' +
-      '<option value="中小企業">中小企業</option>' +
-    '</select>' +
-    '</div>' +
-
-    // 中小企業の要件・必要書類の案内（中小選択時のみ表示）
-    '<div id="jaimSmeNote" style="display:none;background:#fffbeb;border:1.5px solid #fcd34d;border-radius:10px;padding:14px 16px;margin-bottom:12px;font-size:13px;line-height:1.8;color:#92400e;">' +
-      '<div>📄 中小企業として申請する場合は、上記のいずれかを証明するため <strong>履歴事項全部証明書</strong> のご提出が必要です。別途ご案内するアップロード専用URLからご提出ください。</div>' +
-    '</div>' +
-
-  '</div>' +
-
-  // JAIM カード②: 質問票
-  '<div class="card"><div class="section-title">📦 JAIM（製造業協議会）加入質問票</div>' +
-    '<p style="font-size:13px;color:#6b7280;margin-bottom:16px;">JAIM（一般社団法人 工業製品製造技能人材機構）への協議会加入申請に必要な情報をお聞かせください。</p>' +
-
-    '<div class="field">' +
-    '<label>日本標準産業分類番号（4桁）<span class="req">*</span></label>' +
-    '<div style="background:#eff6ff;border:1px solid #bfdbfe;border-radius:10px;padding:12px 14px;margin-bottom:10px;font-size:13px;line-height:1.7;">' +
-    '下記URLから業種の分類番号をご確認ください（JAIM対象業種かどうかも確認できます）：<br>' +
-    '<a href="https://www.jaim-skill.or.jp/entry/classification/?stt_lang=ja" target="_blank" rel="noopener" style="color:#1d4ed8;font-weight:700;word-break:break-all;">https://www.jaim-skill.or.jp/entry/classification/?stt_lang=ja</a>' +
-    '<div style="margin-top:6px;color:#1e3a8a;font-weight:700;">※ 4桁の数字でご入力ください。</div>' +
-    '</div>' +
-    '<input type="text" id="f-jaimIndustryCode" inputmode="numeric" maxlength="4" placeholder="例: 3121">' +
-    '</div>' +
-
-    '<div class="field">' +
-    '<label>JAIMへの該当性確認<span class="req">*</span></label>' +
-    '<div style="background:#f0fdf4;border:1.5px solid #86efac;border-radius:10px;padding:14px 16px;margin-top:4px;">' +
-    '<label style="display:flex;align-items:flex-start;gap:12px;cursor:pointer;font-size:14px;line-height:1.6;font-weight:normal;">' +
-    '<input type="checkbox" id="f-jaimAgreement" style="width:20px;height:20px;margin-top:2px;flex-shrink:0;accent-color:#059669;cursor:pointer;">' +
-    '<span style="color:#065f46;">上記の産業分類表を確認し、自社の製造品・業種がJAIMの対象に<strong>該当すること</strong>を確認しました。</span>' +
-    '</label>' +
-    '</div>' +
-    '</div>' +
-
-    field('f-jaimProductName','製造品の説明','textarea',false,'例: 自動車用プレス部品（ブラケット、ステー等）') +
-    field('f-jaimProductPurpose','製造品の用途・機能','textarea',false,'例: 自動車の車体フレームを固定・補強するための部品') +
-    field('f-jaimFinalProductName','完成品の名称','text',false,'例: 乗用自動車') +
-    field('f-jaimFinalProductDesc','完成品の説明','textarea',false,'例: 一般消費者向け5ドアセダン型乗用自動車') +
-    field('f-jaimEquipmentPurpose','設備の用途・機能','textarea',false,'例: 金属板をプレス加工し、所定の形状に成形する') +
-    field('f-jaimEquipmentEffect','設備の製造品への効果','textarea',false,'例: 高精度・高速のプレス成形により、寸法精度の高い部品を安定して製造できる') +
-  '</div>' +
-
-  // JAIM カード③: 受け入れ事業所
-  '<div class="card"><div class="section-title">📦 JAIM：受け入れ事業所（本社以外の場合）</div>' +
-    '<p style="font-size:13px;color:#6b7280;margin-bottom:16px;">外国人材が本社以外の事業所で働く場合はご記入ください。</p>' +
-    field('f-jaimBranchOfficeFlag','本社以外の事業所に受け入れる','select',false,'',null,['','あり','なし']) +
-    field('f-jaimBranchOfficeName','事業所名称','text',false,'例: ○○工場') +
-    field('f-jaimBranchOfficeZip','郵便番号','text',false,'例: 123-4567') +
-    field('f-jaimBranchOfficeAddress','住所','textarea',false,'例: 愛知県名古屋市○○区○○町1-2-3') +
-    field('f-jaimBranchOfficeContact','担当者名','text',false,'例: 山田 太郎') +
-    field('f-jaimBranchOfficeTel','電話番号','tel',false,'例: 052-000-0000') +
-  '</div>' +
-
-  // JAIM カード④: 書類案内
-  '<div class="card"><div class="section-title">📦 JAIM：証明書類のご準備について</div>' +
-    '<p style="font-size:14px;color:#374151;line-height:1.7;margin-bottom:12px;">JAIMへの加入申請には、以下の書類画像のご提出が必要です。<br>別途ご案内するアップロード専用URLからご提出ください。</p>' +
-    '<ol style="font-size:13px;color:#374151;line-height:2;padding-left:1.5em;margin:0;">' +
-    '<li>製造部品の写真（複数枚・接写・明瞭なもの）</li>' +
-    '<li>製造部品が利用される装置や機械の写真または図</li>' +
-    '<li>製造品を生産するために用いた設備の写真</li>' +
-    '<li>製造部品の直近1年以内の納品書（出荷額記載のもの）</li>' +
-    '</ol>' +
-  '</div>'
-  );
+  return _jmCardsHtml(false);
 }
 
 // 企業規模の選択に応じて中小要件の案内を更新（年会費表示は廃止）
-function updateJaimFee() {
-  var size = val('f-jaimCompanySize');
-  var note = document.getElementById('jaimSmeNote');
-  if (note) note.style.display = (size === '中小企業') ? 'block' : 'none';
-}
+function updateJaimFee() { _jmApply(); }
 
 // 保存用：年会費は廃止のため常に空文字
 function _jaimFeeValue() {
@@ -7674,6 +8004,7 @@ function collectData() {
     };
     Object.assign(d, officers);
     _ngCollect(d);   // ver.20261117.01: 農業の誓約書（11-1号）
+    _jmCollect(d);   // ver.20261207.03: 工業製品製造業（JAIM）。タブを出していないときは何もしない
     _kgCollect(d);   // ver.20261130.01: 介護 1-2号（1か所目の就業場所）
     if (document.getElementById('shiftRows')) _shiftCollect(d);   // ver.20261029.01: シフト1〜5（始業・終業・所定）
     // ver.20261009.01: 特定技能の企業フォームの組み替えに合わせて送信データを整える
@@ -7873,27 +8204,9 @@ function collectData() {
     return d;
   }
 
-  // ver.20260701: type=jaim は申請人フォームがないのでJAIM項目だけ返す
+  // ver.20260701: type=jaim は申請人フォームがないのでJAIM項目だけ返す（ver.20261207.03: 部品の _jmCollect）
   if (t === 'jaim') {
-    return {
-      jaimIndustryCode: val('f-jaimIndustryCode'),
-      jaimAgreement: (document.getElementById('f-jaimAgreement') && document.getElementById('f-jaimAgreement').checked) ? '確認済み' : '',
-      jaimProductName: val('f-jaimProductName'),
-      jaimProductPurpose: val('f-jaimProductPurpose'),
-      jaimFinalProductName: val('f-jaimFinalProductName'),
-      jaimFinalProductDesc: val('f-jaimFinalProductDesc'),
-      jaimEquipmentPurpose: val('f-jaimEquipmentPurpose'),
-      jaimEquipmentEffect: val('f-jaimEquipmentEffect'),
-      jaimBranchOfficeFlag: val('f-jaimBranchOfficeFlag'),
-      jaimBranchOfficeName: val('f-jaimBranchOfficeName'),
-      jaimBranchOfficeZip: val('f-jaimBranchOfficeZip'),
-      jaimBranchOfficeAddress: val('f-jaimBranchOfficeAddress'),
-      jaimBranchOfficeContact: val('f-jaimBranchOfficeContact'),
-      jaimBranchOfficeTel: val('f-jaimBranchOfficeTel'),
-      jaimCompanySize: val('f-jaimCompanySize'),
-      jaimMemberOrg: val('f-jaimMemberOrg'),
-      jaimAnnualFee: _jaimFeeValue()
-    };
+    return _jmCollect({});
   }
 
   if (t === 'support_org') {
@@ -8517,6 +8830,7 @@ function _validateInner() {
     // ver.20261009.01: 特定技能の企業フォームは基本すべて必須（追完の項目しぼり込みリンクは除く）
   if ((type === 'company' || type === 'company_tokutei2') && !(fieldsFilter && fieldsFilter.length)) {
     var _ngErr = _ngValidate(); if (_ngErr) return _ngErr;   // ver.20261117.01
+    var _jmErr = _jmValidate(); if (_jmErr) return _jmErr;   // ver.20261207.03: 工業製品製造業（JAIM）
     var _tkErr = _tkCompanyValidate(); if (_tkErr) return _tkErr;
     if (formPart3) return null;   // ver.20261015.03: ③だけ（会社名・役員のふりがなは聞いていない）
   }
@@ -8538,13 +8852,7 @@ function _validateInner() {
     }
     return null;
   }
-  if (type === 'jaim') {
-    var _jaimAgr = document.getElementById('f-jaimAgreement');
-    if (!_jaimAgr || !_jaimAgr.checked) return 'JAIMへの該当性確認にチェックしてください。';
-    if (!/^\d{4}$/.test(val('f-jaimIndustryCode'))) return '日本標準産業分類番号は4桁の数字で入力してください。';
-    if (!val('f-jaimCompanySize')) return '企業規模カテゴリーを選択してください。';
-    return null;
-  }
+  if (type === 'jaim') return _jmValidate();   // ver.20261207.03
   if (type === 'support_org') {
     return _soFormValidate();
   }
@@ -9160,6 +9468,7 @@ function confirmName(isMatch){
     document.getElementById('nameConfirmName').innerHTML = _escName;
   }
   document.getElementById('formBody').innerHTML = buildForm(type);
+  try { if (document.getElementById('tkJaimCard')) { _jmApply(); _jmLoadPrev(); } } catch(_jm) { console.error('jaim init error (ignored):', _jm); }   // ver.20261207.03
   try { if (document.getElementById('officersWrap')) { _tkSetDefaults(); _ssInit(); _tkLoadAcceptExp(); _tkLoadSupportMode(); _ngLoadField(); _kgLoadFields(); _tkBuildTabs(); _tkApplyToggles(); try { tkSameContact(fieldsFilter ? 'diff' : 'same'); } catch(_se) {} } } catch(e) { console.error('tk init error:', e); }   // ver.20261019.01 ④   // ver.20261009.02 / .03 タブ
   if (fieldsFilter && fieldsFilter.length && type === 'company') {
     applyFieldsFilter(fieldsFilter);
@@ -9483,7 +9792,7 @@ function prefillForm(resp) {
     jpCompAge: 'f-jpCompAge', jpCompExp: 'f-jpCompExp',
     jpCompJobDesc: 'f-jpCompJobDesc', jpCompSalary: 'f-jpCompSalary', jpCompReason: 'f-jpCompReason',
     // ver.20260701: JAIM（製造業協議会）加入質問票
-    jaimIndustryCode: 'f-jaimIndustryCode', jaimProductName: 'f-jaimProductName', jaimProductPurpose: 'f-jaimProductPurpose', jaimFinalProductName: 'f-jaimFinalProductName', jaimFinalProductDesc: 'f-jaimFinalProductDesc', jaimEquipmentPurpose: 'f-jaimEquipmentPurpose', jaimEquipmentEffect: 'f-jaimEquipmentEffect', jaimBranchOfficeFlag: 'f-jaimBranchOfficeFlag', jaimBranchOfficeName: 'f-jaimBranchOfficeName', jaimBranchOfficeZip: 'f-jaimBranchOfficeZip', jaimBranchOfficeAddress: 'f-jaimBranchOfficeAddress', jaimBranchOfficeContact: 'f-jaimBranchOfficeContact', jaimBranchOfficeTel: 'f-jaimBranchOfficeTel', jaimCompanySize: 'f-jaimCompanySize', jaimMemberOrg: 'f-jaimMemberOrg',
+    jaimMemberStatus: 'f-jaimMemberStatus', jaimCompanySize: 'f-jaimCompanySize', jaimMaterial: 'f-jaimMaterial', jaimProductFeature: 'f-jaimProductFeature', jaimProcess: 'f-jaimProcess', jaimHpUrl: 'f-jaimHpUrl', jaimIndustryCode: 'f-jaimIndustryCode', jaimProductName: 'f-jaimProductName', jaimProductPurpose: 'f-jaimProductPurpose', jaimFinalProductName: 'f-jaimFinalProductName', jaimFinalProductDesc: 'f-jaimFinalProductDesc', jaimEquipmentPurpose: 'f-jaimEquipmentPurpose', jaimEquipmentEffect: 'f-jaimEquipmentEffect', jaimBranchOfficeFlag: 'f-jaimBranchOfficeFlag', jaimBranchOfficeName: 'f-jaimBranchOfficeName', jaimBranchOfficeZip: 'f-jaimBranchOfficeZip', jaimBranchOfficeAddress: 'f-jaimBranchOfficeAddress', jaimBranchOfficeContact: 'f-jaimBranchOfficeContact', jaimBranchOfficeTel: 'f-jaimBranchOfficeTel', jaimCompanySize: 'f-jaimCompanySize', jaimMemberOrg: 'f-jaimMemberOrg',
     // 特定技能の追加項目
     residenceCardStatus: 'f-residenceCardStatus',
     addressStatus: 'f-addressStatus',
@@ -9573,6 +9882,13 @@ function prefillForm(resp) {
     if (_jaimAgrEl && resp.jaimAgreement === '確認済み') {
       _jaimAgrEl.checked = true;
     }
+    // ver.20261207.05: JAIMの欄（ボタン・追加の欄も）を戻す
+    if (typeof JM_IDS !== 'undefined') Object.keys(JM_IDS).forEach(function(k){ var el = document.getElementById(JM_IDS[k]); if (el && resp[k] != null && resp[k] !== '' && !String(el.value || '').trim()) el.value = resp[k]; });
+    // ver.20261207.03: 働く場所（保存は あり／なし）を画面の選択肢に戻す
+    var _jmFl = document.getElementById('f-jaimBranchOfficeFlag');
+    if (_jmFl && resp.jaimBranchOfficeFlag) _jmFl.value = (resp.jaimBranchOfficeFlag === 'あり') ? '本社以外の工場・事業所' : (resp.jaimBranchOfficeFlag === 'なし' ? '本社' : resp.jaimBranchOfficeFlag);
+    if (resp.jaimFiles && typeof _jmFilesRestore === 'function') _jmFilesRestore(resp.jaimFiles);   // ver.20261207.04: 出した書類
+    if (typeof _jmApply === 'function') _jmApply();
   } catch(e) { console.error('jaimAgreement restore error (ignored):', e); }
 
   var maxAllow = 1;
