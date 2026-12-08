@@ -223,7 +223,8 @@ html { scroll-padding-top: 70px; scroll-padding-bottom: 200px; }
 </div>
 
 <script>
-var FORM_VERSION = 'ver.20261207.06'; // JAIM：製造品の品番（分かれば）を聞く。納品書は写真と同じ品番だと早いと案内
+var FORM_VERSION = 'ver.20261209.01'; // フォームの鍵：URLの k と名前を form_load／form_save に送る（案件IDだけで回答を読み書きできないようにする準備）
+// var FORM_VERSION = 'ver.20261207.06'; // JAIM：製造品の品番（分かれば）を聞く。納品書は写真と同じ品番だと早いと案内
 // var FORM_VERSION = 'ver.20261207.05'; // JAIM：中小企業割引（資本金か従業員数かで書類を出し分け・従業員数）、正会員団体割引、担当者の連絡先・請求書メール・口座振替依頼書の送付先、育成就労の予定（上乗せ要件の案内）、ほかの製造品の追加、写真を出せないときの案内
 // var FORM_VERSION = 'ver.20261207.04'; // 工業製品製造業（JAIM）：質問と書類のアップロードを1ページに（type=jaim&folder=）。素材・加工・設備はボタンで選ぶ、会社の規模は「はい／いいえ／わからない」。書類は答えに合わせて出し、その場でドライブへ
 // var FORM_VERSION = 'ver.20261207.03'; // 工業製品製造業（JAIM）：最初に入会状況を聞く・JAIMの証明書類テンプレート（①製造品 ②完成品 ③設備）に合わせた質問・産業分類の番号ごとの注意・書類の案内。企業フォームの【分野別】タブにも出せる（jaim=ask）。前回の内容を入れて確認だけ（form_company_jaim）
@@ -315,7 +316,8 @@ var FORM_VERSION = 'ver.20261207.06'; // JAIM：製造品の品番（分かれ�
 console.log('📋 ヒアリングフォーム', FORM_VERSION);
 var SUPABASE_URL = 'https://ehwlgbwpycglmopiqyty.supabase.co';
 var SUPABASE_KEY = 'sb_publishable_3ptyILIpGIcNA5sUBhFMbA_n0VxpY2u';
-function callRpc(fn, body){ return fetch(SUPABASE_URL + '/rest/v1/rpc/' + fn, { method:'POST', headers:{'Content-Type':'application/json','apikey':SUPABASE_KEY,'Authorization':'Bearer '+SUPABASE_KEY}, body: JSON.stringify(body||{}) }); }
+function _formAuth(fn, body){ try{ if(/^form_(load|save|prefill_card)$/.test(fn)){ var _q=new URLSearchParams(location.search); body=Object.assign({}, body||{}); if(_q.get('k')) body.p_key=_q.get('k'); if(_q.get('name')) body.p_name=_q.get('name'); } }catch(e){} return body; } // ver.20261209.01: フォームの鍵（URLの k）と名前を、フォームの関数に一緒に送る（案件IDだけで読み書きできないようにするため）
+function callRpc(fn, body){ return fetch(SUPABASE_URL + '/rest/v1/rpc/' + fn, { method:'POST', headers:{'Content-Type':'application/json','apikey':SUPABASE_KEY,'Authorization':'Bearer '+SUPABASE_KEY}, body: JSON.stringify(_formAuth(fn, body)||{}) }); }
 
 var params = new URLSearchParams(location.search);
 var caseId  = params.get('case') || '';
