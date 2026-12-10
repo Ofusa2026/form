@@ -223,7 +223,8 @@ html { scroll-padding-top: 70px; scroll-padding-bottom: 200px; }
 </div>
 
 <script>
-var FORM_VERSION = 'ver.20261210.02'; // 特定技能（更新・変更）：在留歴「特定技能で初めて日本に来た日」を必須に。送信済みの回答を開いたときに在留歴が空欄に戻るのを修正
+var FORM_VERSION = 'ver.20261210.03'; // 申請人フォーム：性別を追加（必須）。家族滞在は性別が空でも送信できていたのを修正
+// var FORM_VERSION = 'ver.20261210.02'; // 特定技能（更新・変更）：在留歴「特定技能で初めて日本に来た日」を必須に。送信済みの回答を開いたときに在留歴が空欄に戻るのを修正
 // var FORM_VERSION = 'ver.20261210.01'; // 確認用リンク（part=12）でも【自社支援】の2タブに、案シスに登録済みの自社支援の内容（O-Linkの会社情報と同じもの）を入れて開く
 // var FORM_VERSION = 'ver.20261209.01'; // フォームの鍵：URLの k と名前を form_load／form_save に送る（案件IDだけで回答を読み書きできないようにする準備）
 // var FORM_VERSION = 'ver.20261207.06'; // JAIM：製造品の品番（分かれば）を聞く。納品書は写真と同じ品番だと早いと案内
@@ -684,6 +685,14 @@ var TRANS = {
 
 // ===== フォームHTML定義 =====
 
+// ver.20261210.03: 性別（必須）。技能実習は「本人のこと」の f-jsGender で聞いているので出さない
+//   送る値：gender（男／女）→ 案シスの人材情報の「性別」にそのまま入る
+function blockGender() {
+  if (isJisshu) return '';
+  return '<div class="field"><label>性別（せいべつ）<span class="req">*</span></label>' +
+    '<div class="trans" data-key="js_gender"></div>' +
+    '<select id="f-gender"><option value="">---</option><option value="男">男 / Male</option><option value="女">女 / Female</option></select></div>';
+}
 function blockBasic() {
   return '<div class="card">' +
     '<div class="section-title">基本情報（きほんじょうほう）</div>' +
@@ -693,6 +702,7 @@ function blockBasic() {
       field('f-nationality', '国籍（こくせき）', 'select', true, '', 'nationality',
         ['','ベトナム','インドネシア','ミャンマー','カンボジア','ネパール','フィリピン','中国','タイ','モンゴル','その他']) +
     '</div>' +
+    blockGender() +
     field('f-birthPlace', '出生地（しゅっせいち） / Place of birth', 'text', isJisshu, '例: Ho Chi Minh City', 'birthPlace') +
     '<div class="grid2">' +
       field('f-passport', 'パスポート番号（ばんごう）', 'text', isJisshu, '例: AB1234567', 'passport') +
@@ -8218,7 +8228,7 @@ function collectData() {
 
   var d = {
     applicantNameEn: val('f-name'), birthdate: val('f-birth'), nationality: (val('f-nationality') === 'その他' ? (val('f-nationalityOther') || 'その他') : val('f-nationality')),
-    birthPlace: val('f-birthPlace'),
+    birthPlace: val('f-birthPlace'), gender: val('f-gender'),   // ver.20261210.03（技能実習は下で f-jsGender に置き換え）
     passport: val('f-passport'), passportExpiry: val('f-passExpiry'),
     married: val('f-married'), email: val('f-email')
   };
@@ -8867,6 +8877,7 @@ function _validateInner() {
     if (!val('f-kzNationality')) return '国籍は必須です。';
     if (!val('f-kzBirth')) return '生年月日は必須です。';
     if (!val('f-kzNameEn')) return '氏名（パスポート表記）は必須です。';
+    if (!val('f-kzGender')) return '性別を選択してください。';   // ver.20261210.03: 必須の印だけで止まっていなかった
     if (!val('f-kzTel')) return '電話番号は必須です。';
     if (!val('f-kzPassport')) return 'パスポート番号は必須です。';
     return null;
@@ -8878,6 +8889,7 @@ function _validateInner() {
   var _bd = val('f-birth'), _lim = new Date(); _lim.setFullYear(_lim.getFullYear()-15);
   if (/^\d{4}-\d{2}-\d{2}$/.test(_bd) && _bd > _lim.toISOString().slice(0,10)) return '生年月日が正しくありません（' + _bd + '）。申請人本人の生年月日を入力してください。';
   if (!val('f-nationality')) return '国籍は必須です。';
+  if (!isJisshu && !val('f-gender')) return '性別を選択してください。';   // ver.20261210.03
   if (!val('f-email')) return 'メールアドレスは必須です。';
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(val('f-email'))) {
     var _ef = _computeEmailFix(val('f-email'));
