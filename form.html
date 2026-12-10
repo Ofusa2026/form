@@ -223,7 +223,8 @@ html { scroll-padding-top: 70px; scroll-padding-bottom: 200px; }
 </div>
 
 <script>
-var FORM_VERSION = 'ver.20261210.01'; // 確認用リンク（part=12）でも【自社支援】の2タブに、案シスに登録済みの自社支援の内容（O-Linkの会社情報と同じもの）を入れて開く
+var FORM_VERSION = 'ver.20261210.02'; // 特定技能（更新・変更）：在留歴「特定技能で初めて日本に来た日」を必須に。送信済みの回答を開いたときに在留歴が空欄に戻るのを修正
+// var FORM_VERSION = 'ver.20261210.01'; // 確認用リンク（part=12）でも【自社支援】の2タブに、案シスに登録済みの自社支援の内容（O-Linkの会社情報と同じもの）を入れて開く
 // var FORM_VERSION = 'ver.20261209.01'; // フォームの鍵：URLの k と名前を form_load／form_save に送る（案件IDだけで回答を読み書きできないようにする準備）
 // var FORM_VERSION = 'ver.20261207.06'; // JAIM：製造品の品番（分かれば）を聞く。納品書は写真と同じ品番だと早いと案内
 // var FORM_VERSION = 'ver.20261207.05'; // JAIM：中小企業割引（資本金か従業員数かで書類を出し分け・従業員数）、正会員団体割引、担当者の連絡先・請求書メール・口座振替依頼書の送付先、育成就労の予定（上乗せ要件の案内）、ほかの製造品の追加、写真を出せないときの案内
@@ -1047,9 +1048,8 @@ function blockTokuteiNintei() {
 // 特定技能・更新/変更専用ブロック
 function blockTokuteiKoushin() {
   return '<div class="card"><div class="section-title">在留歴（ざいりゅうれき）</div>' +
-    '<div style="font-size:13px;font-weight:700;color:#1f2937;margin-bottom:6px;">特定技能で初めて日本に来たのはいつですか？（とくていぎのうで はじめて にほんにきたのは いつですか）</div>' +
-    '<div class="trans" data-key="firstEntry"></div>' +
     '<div class="field" style="margin-bottom:10px;">' +
+      '<label>特定技能で初めて日本に来たのはいつですか？（とくていぎのうで はじめて にほんにきたのは いつですか） <span class="req">*</span><div class="trans" data-key="firstEntry"></div></label>' +
       '<select id="f-firstEntryStatus" onchange="toggleFirstEntryDate(this.value)" style="width:100%;padding:13px 14px;border:1.5px solid #e5e7eb;border-radius:10px;font-size:16px;background:white;-webkit-appearance:none;min-height:50px;">' +
         '<option value="">---</option>' +
         '<option value="date">日付を入力する</option>' +
@@ -1058,9 +1058,9 @@ function blockTokuteiKoushin() {
     '</div>' +
     '<div id="firstEntryDateWrap" style="display:none;">' +
       '<div class="grid3">' +
-        '<div class="field"><label>年（ねん）</label><input type="number" id="f-firstEntryY" placeholder="例: 2023" min="2019" max="2030"></div>' +
-        '<div class="field"><label>月（がつ）</label><input type="number" id="f-firstEntryM" placeholder="例: 4" min="1" max="12"></div>' +
-        '<div class="field"><label>日（にち）</label><input type="number" id="f-firstEntryD" placeholder="例: 1" min="1" max="31"></div>' +
+        '<div class="field"><label>年（ねん） <span class="req">*</span></label><input type="number" id="f-firstEntryY" placeholder="例: 2023" min="2019" max="2030"></div>' +
+        '<div class="field"><label>月（がつ） <span class="req">*</span></label><input type="number" id="f-firstEntryM" placeholder="例: 4" min="1" max="12"></div>' +
+        '<div class="field"><label>日（にち） <span class="req">*</span></label><input type="number" id="f-firstEntryD" placeholder="例: 1" min="1" max="31"></div>' +
       '</div>' +
     '</div>' +
   '</div>';
@@ -8286,7 +8286,7 @@ function collectData() {
     d.lastEntryFrom = val('f-lastEntryFrom');
     d.lastEntryTo   = val('f-lastEntryTo');
   }
-  if (t === 'tokutei_koushin' || t === 'tokutei_henkou' || t === 'gijinkoku_koushin' || t === 'gijinkoku_henkou') {
+  if (document.getElementById('f-firstEntryStatus')) {   // ver.20261210.02: 在留歴の欄があるフォーム全部（特定技能1号・2号の更新/変更）
     var fStatus = val('f-firstEntryStatus');
     if (fStatus === 'future') {
       d.firstEntry = 'これから特定技能になる';
@@ -8433,6 +8433,8 @@ var ERR_MSG_I18N = {
   'ベトナムのご家族の電話番号を入力してください。':{fr:'べとなむの ごかぞくの でんわばんごうを にゅうりょくして ください。',en:'Please enter your family\'s phone number in Vietnam.',vi:'Vui lòng nhập số điện thoại gia đình ở Việt Nam.',id:'Masukkan nomor telepon keluarga di Vietnam.',my:'ဗီယက်နမ်ရှိ မိသားစု၏ ဖုန်းနံပါတ်ကို ဖြည့်ပါ။',km:'សូមបញ្ចូលលេខទូរស័ព្ទគ្រួសារនៅវៀតណាម។',ne:'भियतनाममा रहेको परिवारको फोन नम्बर लेख्नुहोस्।',zh:'请输入在越南的家人电话号码。'},
   '送り出し機関の名前を入力してください（ない場合は「なし」）。':{fr:'おくりだしきかんの なまえを にゅうりょくして ください（ない ばあいは「なし」）。',en:'Please enter the name of your sending organization (write "なし" if none).',vi:'Vui lòng nhập tên công ty phái cử (nếu không có, ghi "なし").',id:'Masukkan nama lembaga pengirim (tulis "なし" jika tidak ada).',my:'စေလွှတ်သည့်အေဂျင်စီ အမည်ကို ဖြည့်ပါ (မရှိပါက "なし")။',km:'សូមបញ្ចូលឈ្មោះស្ថាប័នបញ្ជូន (បើគ្មាន សរសេរ "なし")។',ne:'पठाउने संस्थाको नाम लेख्नुहोस् (नभए "なし")।',zh:'请输入派遣机构名称（没有请填写“なし”）。'},
   '来日回数を入力してください。':{fr:'らいにちかいすうを にゅうりょくして ください。',en:'Please enter the number of times you have visited Japan.',vi:'Vui lòng nhập số lần đến Nhật.',id:'Masukkan jumlah kedatangan ke Jepang.',my:'ဂျပန်သို့ လာရောက်ခဲ့သည့် အကြိမ်ရေ ဖြည့်ပါ။',km:'សូមបញ្ចូលចំនួនដងដែលបានមកជប៉ុន។',ne:'जापान आएको पटक संख्या लेख्नुहोस्।',zh:'请输入来日次数。'},
+  '特定技能で初めて日本に来た日（在留歴）を選択してください。':{fr:'とくていぎのうで はじめて にほんに きた ひを えらんで ください。',en:'Please select when you first came to Japan as a Specified Skilled Worker.',vi:'Vui lòng chọn thời điểm lần đầu đến Nhật với tư cách Kỹ năng đặc định.',id:'Silakan pilih kapan pertama kali datang ke Jepang dengan visa Tokutei Ginou (SSW).',my:'Tokutei Ginou (SSW) ဖြင့် ဂျပန်သို့ ပထမဆုံး ရောက်ရှိသည့်ရက်ကို ရွေးချယ်ပါ။',km:'សូមជ្រើសរើសពេលដែលមកជប៉ុនលើកដំបូងដោយ Tokutei Ginou (SSW)។',ne:'Tokutei Ginou (SSW) मा पहिलो पटक जापान आएको मिति छान्नुहोस्।',zh:'请选择第一次以特定技能身份来日本的时间。'},
+  '特定技能で初めて日本に来た日（年・月・日）を正しく入力してください。':{fr:'とくていぎのうで はじめて にほんに きた ひ（ねん・つき・ひ）を ただしく にゅうりょくして ください。',en:'Please enter a valid year, month and day for when you first came to Japan as a Specified Skilled Worker.',vi:'Vui lòng nhập đúng năm, tháng, ngày lần đầu đến Nhật với tư cách Kỹ năng đặc định.',id:'Masukkan tahun, bulan, dan tanggal pertama kali datang ke Jepang dengan visa Tokutei Ginou (SSW) dengan benar.',my:'Tokutei Ginou (SSW) ဖြင့် ဂျပန်သို့ ပထမဆုံး ရောက်ရှိသည့် နှစ်၊ လ၊ ရက်ကို မှန်ကန်စွာ ဖြည့်ပါ။',km:'សូមបញ្ចូលឆ្នាំ ខែ ថ្ងៃ ដែលមកជប៉ុនលើកដំបូងដោយ Tokutei Ginou (SSW) ឱ្យត្រឹមត្រូវ។',ne:'Tokutei Ginou (SSW) मा पहिलो पटक जापान आएको साल, महिना, दिन सही भर्नुहोस्।',zh:'请正确输入第一次以特定技能身份来日本的年、月、日。'},
   'COE申請回数を入力してください。':{fr:'こーいー（COE）しんせいかいすうを にゅうりょくして ください。',en:'Please enter the number of COE applications.',vi:'Vui lòng nhập số lần xin COE.',id:'Masukkan jumlah pengajuan COE.',my:'COE လျှောက်ထားခဲ့သည့် အကြိမ်ရေ ဖြည့်ပါ။',km:'សូមបញ្ចូលចំនួនដងនៃការស្នើសុំ COE។',ne:'COE आवेदन पटक संख्या लेख्नुहोस्।',zh:'请输入COE申请次数。'},
   '在留カードの有無を選択してください。':{fr:'ざいりゅうかーどの うむを えらんで ください。',en:'Please select whether you have a Residence Card.',vi:'Vui lòng chọn có/không có Thẻ cư trú.',id:'Silakan pilih ada/tidaknya Kartu Izin Tinggal.',my:'နေထိုင်ခွင့်ကတ် ရှိမရှိ ရွေးချယ်ပါ။',km:'សូមជ្រើសរើសថាមាន/គ្មានប័ណ្ណស្នាក់នៅ។',ne:'निवास कार्ड छ/छैन छान्नुहोस्।',zh:'请选择是否持有在留卡。'},
   '在留カード番号を入力してください。':{fr:'ざいりゅうかーどばんごうを にゅうりょくして ください。',en:'Please enter your Residence Card number.',vi:'Vui lòng nhập số Thẻ cư trú.',id:'Masukkan nomor Kartu Izin Tinggal.',my:'နေထိုင်ခွင့်ကတ် နံပါတ် ဖြည့်ပါ။',km:'សូមបញ្ចូលលេខប័ណ្ណស្នាក់នៅ។',ne:'निवास कार्ड नम्बर लेख्नुहोस्।',zh:'请输入在留卡号码。'},
@@ -8952,6 +8954,19 @@ function _validateInner() {
     if (!/^jisshu[13]_nintei$/.test(type)) {
       if (!val('f-jsChanged')) return '前の申請から変わったことがあるかどうかを選んでください。';
       if (val('f-jsChanged') === 'ある' && !val('f-jsChangedNote')) return '変わったことを入力してください。';
+    }
+  }
+
+  // ver.20261210.02: 在留歴（特定技能で初めて日本に来た日）の必須チェック
+  var _feEl = document.getElementById('f-firstEntryStatus');
+  if (_feEl) {
+    var _feGo = function(id){ try { var e = document.getElementById(id); e.scrollIntoView({behavior:'smooth', block:'center'}); e.focus(); } catch(_){} };
+    if (!_feEl.value) { _feGo('f-firstEntryStatus'); return '特定技能で初めて日本に来た日（在留歴）を選択してください。'; }
+    if (_feEl.value === 'date') {
+      var _feY = +val('f-firstEntryY'), _feM = +val('f-firstEntryM'), _feD = +val('f-firstEntryD');
+      var _feDt = new Date(_feY, _feM - 1, _feD);
+      var _feOk = _feY >= 2019 && _feY <= 2100 && _feDt.getFullYear() === _feY && _feDt.getMonth() === _feM - 1 && _feDt.getDate() === _feD;
+      if (!_feOk) { _feGo(!(_feY >= 2019 && _feY <= 2100) ? 'f-firstEntryY' : (!(_feM >= 1 && _feM <= 12) ? 'f-firstEntryM' : 'f-firstEntryD')); return '特定技能で初めて日本に来た日（年・月・日）を正しく入力してください。'; }
     }
   }
 
@@ -9860,6 +9875,17 @@ function prefillForm(resp) {
   try { _hcfInit(); } catch (_hfi) {}   // ver.20261120.06: 戻した説明文から金額を読み戻す
   // ver.20261117.01: 農業の誓約書「今も続いている」
   try { if (resp.nogyoExpTo === '現在') { var _ngNow = document.getElementById('f-nogyoExpNow'); if (_ngNow) { _ngNow.checked = true; } } if (resp.nogyoExpType && typeof _tkApplyToggles === 'function') _tkApplyToggles(); } catch(_ngp) {}
+
+  // ver.20261210.02: 在留歴（特定技能で初めて日本に来た日）の復元。送信済みの回答を開いたときに空欄へ戻らないように
+  try {
+    var _feSel = document.getElementById('f-firstEntryStatus');
+    if (_feSel && resp.firstEntry) {
+      var _feS = String(resp.firstEntry), _feP = _feS.match(/^(\d{4})?[年\/\-.](\d{1,2})?[月\/\-.]?(\d{1,2})?/);
+      _feSel.value = /これから/.test(_feS) ? 'future' : (_feP ? 'date' : '');
+      toggleFirstEntryDate(_feSel.value);
+      if (_feSel.value === 'date') ['Y','M','D'].forEach(function(k, i){ document.getElementById('f-firstEntry' + k).value = _feP[i+1] ? String(+_feP[i+1]) : ''; });
+    }
+  } catch(e) { console.error('firstEntry restore error (ignored):', e); }
 
   // ver.20261126.02: 2025年1月1日の住所の復元（都道府県→市区町村の順に）
   try {
