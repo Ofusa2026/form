@@ -223,7 +223,8 @@ html { scroll-padding-top: 70px; scroll-padding-bottom: 200px; }
 </div>
 
 <script>
-var FORM_VERSION = 'ver.20261209.01'; // フォームの鍵：URLの k と名前を form_load／form_save に送る（案件IDだけで回答を読み書きできないようにする準備）
+var FORM_VERSION = 'ver.20261210.01'; // 確認用リンク（part=12）でも【自社支援】の2タブに、案シスに登録済みの自社支援の内容（O-Linkの会社情報と同じもの）を入れて開く
+// var FORM_VERSION = 'ver.20261209.01'; // フォームの鍵：URLの k と名前を form_load／form_save に送る（案件IDだけで回答を読み書きできないようにする準備）
 // var FORM_VERSION = 'ver.20261207.06'; // JAIM：製造品の品番（分かれば）を聞く。納品書は写真と同じ品番だと早いと案内
 // var FORM_VERSION = 'ver.20261207.05'; // JAIM：中小企業割引（資本金か従業員数かで書類を出し分け・従業員数）、正会員団体割引、担当者の連絡先・請求書メール・口座振替依頼書の送付先、育成就労の予定（上乗せ要件の案内）、ほかの製造品の追加、写真を出せないときの案内
 // var FORM_VERSION = 'ver.20261207.04'; // 工業製品製造業（JAIM）：質問と書類のアップロードを1ページに（type=jaim&folder=）。素材・加工・設備はボタンで選ぶ、会社の規模は「はい／いいえ／わからない」。書類は答えに合わせて出し、その場でドライブへ
@@ -9643,6 +9644,7 @@ function confirmName(isMatch){
           if (m && m.response && typeof m.response === 'object') {
             var _mr = {}; Object.keys(m.response).forEach(function(k){ if (k !== 'formPart') _mr[k] = m.response[k]; });
             try { prefillForm(_mr); } catch(e){ console.error('company prefill error (ignored):', e); }
+            try { _tkAfterPrefill(_mr); } catch(e){ console.error('tk prefill error (ignored):', e); }   // ver.20261210.01: 【自社支援】（案シスの会社の自社支援の内容）も入れる
             var el = document.getElementById('infoBox');
             if (el) {
               var nm = String(caseName || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
