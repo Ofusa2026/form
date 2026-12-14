@@ -223,7 +223,8 @@ html { scroll-padding-top: 70px; scroll-padding-bottom: 200px; }
 </div>
 
 <script>
-var FORM_VERSION = 'ver.20261210.03'; // 申請人フォーム：性別を追加（必須）。家族滞在は性別が空でも送信できていたのを修正
+var FORM_VERSION = 'ver.20261214.01'; // 会社のヒアリングフォーム「新しく記入」（part なし）でも、案シスに登録済みの会社情報を入れて開く
+// var FORM_VERSION = 'ver.20261210.03'; // 申請人フォーム：性別を追加（必須）。家族滞在は性別が空でも送信できていたのを修正
 // var FORM_VERSION = 'ver.20261210.02'; // 特定技能（更新・変更）：在留歴「特定技能で初めて日本に来た日」を必須に。送信済みの回答を開いたときに在留歴が空欄に戻るのを修正
 // var FORM_VERSION = 'ver.20261210.01'; // 確認用リンク（part=12）でも【自社支援】の2タブに、案シスに登録済みの自社支援の内容（O-Linkの会社情報と同じもの）を入れて開く
 // var FORM_VERSION = 'ver.20261209.01'; // フォームの鍵：URLの k と名前を form_load／form_save に送る（案件IDだけで回答を読み書きできないようにする準備）
@@ -9663,8 +9664,9 @@ function confirmName(isMatch){
           _runSavedLoad();
         })
         .catch(function(e){ console.error('part3 prefill fetch error (ignored):', e); _runSavedLoad(); });
-    } else if (formPartAll && (type === 'company' || type === 'company_tokutei2')) {
+    } else if ((formPartAll || !params.get('part')) && (type === 'company' || type === 'company_tokutei2')) {
       // ver.20261014.07: ①＋②の確認用リンク（part=12）：会社マスタを入れてから、通常どおり保存済みの回答を重ねる
+      // ver.20261214.01: 「新しく記入」（part なし）も同じく、案シスの会社情報を入れて開く（会社の前回の回答があれば、その上に重ねる）
       callRpc('form_prefill_company', { p_case_id: caseId, p_form_type: type })
         .then(function(r){ return r.ok ? r.json() : null; })
         .then(function(m){
