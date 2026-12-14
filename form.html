@@ -61,6 +61,12 @@ body { font-family: 'Hiragino Sans', 'Noto Sans JP', sans-serif; background: #f0
 .hint { font-size: 11px; color: #9ca3af; margin-top: 4px; }
 .req-note { font-size: 11px; color: #6b7280; margin-bottom: 12px; padding: 8px 12px; background: #f9fafb; border-radius: 8px; border-left: 3px solid #dc2626; }
 .info-box { background: #eff6ff; border-radius: 10px; padding: 12px 14px; font-size: 12px; color: #2563eb; margin-bottom: 12px; border: 1px solid #bfdbfe; }
+.pf-chk { background: #eff6ff !important; border-color: #3b82f6 !important; box-shadow: 0 0 0 2px #bfdbfe; }
+.pf-badge { display: inline-block; margin-left: 6px; font-size: 10px; font-weight: 800; color: #1d4ed8; background: #dbeafe; border: 1px solid #3b82f6; border-radius: 9999px; padding: 0 7px; vertical-align: middle; }
+.pf-badge.pf-ok { color: #166534; background: #dcfce7; border-color: #86efac; }
+#pfBar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; background: #eff6ff; border: 1.5px solid #3b82f6; border-radius: 10px; padding: 8px 12px; margin-bottom: 12px; font-size: 12px; color: #1d4ed8; font-weight: 700; }
+#pfBar.pf-done { background: #f0fdf4; border-color: #86efac; color: #166534; }
+#pfBar button { margin-left: auto; font-size: 12px; font-weight: 800; padding: 5px 12px; border-radius: 8px; border: 1.5px solid #3b82f6; background: #fff; color: #1d4ed8; cursor: pointer; }
 .info-box .case-name { display: block; font-size: 20px; font-weight: 800; color: #1e3a8a; margin-bottom: 4px; letter-spacing: .3px; }
 
 /* 名前確認モーダル */
@@ -223,7 +229,9 @@ html { scroll-padding-top: 70px; scroll-padding-bottom: 200px; }
 </div>
 
 <script>
-var FORM_VERSION = 'ver.20261214.01'; // 会社のヒアリングフォーム「新しく記入」（part なし）でも、案シスに登録済みの会社情報を入れて開く
+var FORM_VERSION = 'ver.20261214.03'; // 会社のヒアリングフォーム：案シスの雇用条件セットも入れて開き、大房が仮入力した欄に「仮入力」を付ける（.02 の「要確認」を「仮入力」に）
+// var FORM_VERSION = 'ver.20261214.02';
+// var FORM_VERSION = 'ver.20261214.01'; // 会社のヒアリングフォーム「新しく記入」（part なし）でも、案シスに登録済みの会社情報を入れて開く
 // var FORM_VERSION = 'ver.20261210.03'; // 申請人フォーム：性別を追加（必須）。家族滞在は性別が空でも送信できていたのを修正
 // var FORM_VERSION = 'ver.20261210.02'; // 特定技能（更新・変更）：在留歴「特定技能で初めて日本に来た日」を必須に。送信済みの回答を開いたときに在留歴が空欄に戻るのを修正
 // var FORM_VERSION = 'ver.20261210.01'; // 確認用リンク（part=12）でも【自社支援】の2タブに、案シスに登録済みの自社支援の内容（O-Linkの会社情報と同じもの）を入れて開く
@@ -320,7 +328,7 @@ var FORM_VERSION = 'ver.20261214.01'; // 会社のヒアリングフォーム「
 console.log('📋 ヒアリングフォーム', FORM_VERSION);
 var SUPABASE_URL = 'https://ehwlgbwpycglmopiqyty.supabase.co';
 var SUPABASE_KEY = 'sb_publishable_3ptyILIpGIcNA5sUBhFMbA_n0VxpY2u';
-function _formAuth(fn, body){ try{ if(/^form_(load|save|prefill_card)$/.test(fn)){ var _q=new URLSearchParams(location.search); body=Object.assign({}, body||{}); if(_q.get('k')) body.p_key=_q.get('k'); if(_q.get('name')) body.p_name=_q.get('name'); } }catch(e){} return body; } // ver.20261209.01: フォームの鍵（URLの k）と名前を、フォームの関数に一緒に送る（案件IDだけで読み書きできないようにするため）
+function _formAuth(fn, body){ try{ if(/^form_(load|save|prefill_card|prefill_company_es)$/.test(fn)){ var _q=new URLSearchParams(location.search); body=Object.assign({}, body||{}); if(_q.get('k')) body.p_key=_q.get('k'); if(_q.get('name')) body.p_name=_q.get('name'); } }catch(e){} return body; } // ver.20261209.01: フォームの鍵（URLの k）と名前を、フォームの関数に一緒に送る（案件IDだけで読み書きできないようにするため）
 function callRpc(fn, body){ return fetch(SUPABASE_URL + '/rest/v1/rpc/' + fn, { method:'POST', headers:{'Content-Type':'application/json','apikey':SUPABASE_KEY,'Authorization':'Bearer '+SUPABASE_KEY}, body: JSON.stringify(_formAuth(fn, body)||{}) }); }
 
 var params = new URLSearchParams(location.search);
@@ -5089,6 +5097,147 @@ function _tkHcMonths() {
   return a;
 }
 // 途中保存・送信済みの回答を開いたときの復元（その他・判断基準・旧選択肢）
+// ===== ver.20261214.02: 事前にもらった情報を入れて送るフォーム =====
+//   ・案シスの雇用条件セット（案件で選んだセット。選んでいなければ会社のセットが1つだけのとき）を②に入れる
+//   ・大房が仮入力した欄は青＋「仮入力」（未入力の黄色と分ける）。会社がその欄をさわったら「確認済」に変わる（送信は止めない）
+//   ・会社が前に途中保存・送信した回答を開いたときは、会社の回答なので印を付けない
+var PF_ES_KEYS = ['officeName','officeNameEn','officeAddress','officeTel','jobDescription','salaryType','salaryMonthly',
+  'allowance1Name','allowance1Amount','allowance1Cond','allowance2Name','allowance2Amount','allowance2Cond',
+  'allowance3Name','allowance3Amount','allowance3Cond','allowance4Name','allowance4Amount','allowance4Cond',
+  'fixedOTName','fixedOTAmount','fixedOTHours','deductTax','deductSocial','deductEmployment',
+  'housingProvided','deductHousing','housingDetail','foodProvided','deductFood','foodDetail','utilityProvided','deductUtility',
+  'deductOther1Name','deductOther1Amount','insKenpo','insPension','insEmp','insLabor',
+  'insKenpoOther','insPensionOther','insEmpOther','insLaborOther','healthCheck','healthCheckM',
+  'salaryRaise','salaryRaiseCond','bonus','bonusCond','retirement','retirementDetail','payMethod','payCutoffDay','payDay',
+  'startTime','endTime','breakTime','dailyHours','weeklyDays','weeklyH','monthlyDays','monthlyH','yearlyDays','yearlyH',
+  'overtimeFlg','shiftFlg','flexFlg','flexType','flexDetail','holidayType',
+  'fixedHolidayMon','fixedHolidayTue','fixedHolidayWed','fixedHolidayThu','fixedHolidayFri','fixedHolidaySat','fixedHolidaySun','fixedHolidayHol',
+  'otherHoliday','annualHolidays','nonRegWeeklyDays','nonRegMonthlyDays',
+  'contractStart','contractEnd','contractRenewal','contractRenewalCond','contractRenewalPeriod','resignNoticeDays',
+  'housingOwnership','cohabitants','actualCostDesc','roomArea75','bedroomArea45',
+  'consultDept','consultName','consultTel','diffContactDept','diffContactPerson','diffContactPersonEn','diffContactTel',
+  'jpCompAge','jpCompGender','jpCompExp','jpCompJobDesc','jpCompSalary','jpCompAllow1Name','jpCompAllow1Amt',
+  'jpCompAllow2Name','jpCompAllow2Amt','jpCompAllow3Name','jpCompAllow3Amt','salaryRuleFlg','jpCompReason'];
+(function(){ for (var n = 1; n <= 5; n++) PF_ES_KEYS.push('shift' + n + 'Start', 'shift' + n + 'End'); })();
+// 案シスの雇用条件セット → フォームの回答の形（案シスの取込 FORM_KEY_MAP.es の逆）
+function _pfEsToResp(es) {
+  es = es || {}; var r = {};
+  var S = function(k){ var v = es[k]; return (v == null) ? '' : String(v).trim(); };
+  var g = function(k){ return S(k); };
+  var al = { officeAddress:'officeAddr', officeAddressEn:'officeAddrEn', officeTel:'officeContact', jobDescription:'foreignerJobDesc',
+             healthCheck:'healthCheckFreq', salaryRuleFlg:'wageRegulation', consultDept:'contactDept', consultName:'contactPerson', consultTel:'contactTel' };
+  PF_ES_KEYS.forEach(function(k){ var v = g(k) || (al[k] ? g(al[k]) : ''); if (v) r[k] = v; });
+  for (var i = 1; i <= 4; i++) { if (!r['allowance' + i + 'Amount'] && g('allowance' + i + 'Amt')) r['allowance' + i + 'Amount'] = g('allowance' + i + 'Amt'); }
+  if (!r.fixedOTAmount && g('fixedOTAmt')) r.fixedOTAmount = g('fixedOTAmt');
+  // 給与：案シスは形態ごとの欄（月給／時給／日給）。フォームは「給与形態＋基本給」
+  if (g('salaryMonthly')) { r.salaryType = '月給'; r.salaryMonthly = g('salaryMonthly'); }
+  else if (g('salaryHourly')) { r.salaryType = '時給'; r.salaryMonthly = g('salaryHourly'); }
+  else if (g('salaryDaily')) { r.salaryType = '日給'; r.salaryMonthly = g('salaryDaily'); }
+  else delete r.salaryType;
+  // 時間：案シスは「時間（整数）＋分」。フォームは小数の時間
+  [['dailyHours','dailyMins'],['weeklyH','weeklyMins'],['monthlyH','monthlyMins'],['yearlyH','yearlyMins']].forEach(function(p){
+    var h = parseFloat(String(g(p[0])).replace(/,/g, '')), m = parseInt(g(p[1]), 10);
+    if (!isNaN(h) && Math.floor(h) === h && !isNaN(m) && m > 0) r[p[0]] = String(Math.round((h + m / 60) * 100) / 100);
+  });
+  // 契約期間：年・月・日に分かれているときは日付にする
+  ['contractStart','contractEnd'].forEach(function(k){
+    if (r[k]) return; var y = g(k + 'Y'), mo = g(k + 'M'), d = g(k + 'D');
+    if (/^\d{4}$/.test(y) && mo && d) r[k] = y + '-' + ('0' + parseInt(mo, 10)).slice(-2) + '-' + ('0' + parseInt(d, 10)).slice(-2);
+  });
+  if (r.contractRenewal === 'auto') r.contractRenewal = '自動的に更新する';
+  ['insKenpo','insPension','insEmp','insLabor'].forEach(function(k){ if (r[k] !== 'その他') delete r[k + 'Other']; });
+  // 入力欄の種類に合わせて形をそろえる（合わないものは入れない＝空欄のまま会社に書いてもらう）
+  Object.keys(r).forEach(function(k){
+    var el = document.getElementById('f-' + k); if (!el || el.tagName !== 'INPUT') return;
+    var v = String(r[k]); try { v = v.normalize('NFKC'); } catch(e) {}
+    if (el.type === 'number') { v = v.replace(/[,，円\s]/g, ''); if (/^-?\d+(\.\d+)?$/.test(v)) r[k] = v; else delete r[k]; }
+    else if (el.type === 'date') { var dm = v.match(/^(\d{4})[年\/\-.](\d{1,2})[月\/\-.](\d{1,2})/); if (dm) r[k] = dm[1] + '-' + ('0' + dm[2]).slice(-2) + '-' + ('0' + dm[3]).slice(-2); else delete r[k]; }
+    else if (el.type === 'time') { var tm = v.match(/^(\d{1,2}):(\d{2})/); if (tm) r[k] = ('0' + tm[1]).slice(-2) + ':' + tm[2]; else delete r[k]; }
+  });
+  return r;
+}
+// 雇用条件セットを読んで②に入れる（入れた項目の数を返す）
+function _pfLoadEs() {
+  if (!caseId || !(type === 'company' || type === 'company_tokutei2')) return Promise.resolve(0);
+  return callRpc('form_prefill_company_es', { p_case_id: caseId })
+    .then(function(r){ return r.ok ? r.json() : null; })
+    .then(function(m){
+      if (!m || !m.picked || !m.es) return 0;
+      var resp = _pfEsToResp(m.es), n = Object.keys(resp).length;
+      if (!n) return 0;
+      try { prefillForm(resp); } catch(e){ console.error('es prefill error (ignored):', e); }
+      try { _tkAfterPrefill(resp); } catch(e){ console.error('es tk prefill error (ignored):', e); }
+      try { _shiftRowsRefresh(); } catch(e) {}
+      return n;
+    })
+    .catch(function(e){ console.error('es prefill fetch error (ignored):', e); return 0; });
+}
+function _pfFields() {
+  return [].slice.call(document.querySelectorAll('input[id^="f-"],select[id^="f-"],textarea[id^="f-"]'))
+    .filter(function(el){ return ['hidden','file','button','submit'].indexOf(el.type) < 0; });
+}
+function _pfVal(el) { return (el.type === 'checkbox' || el.type === 'radio') ? (el.checked ? '1' : '') : String(el.value || ''); }
+function _pfSnap() { var m = {}; try { _pfFields().forEach(function(el){ m[el.id] = _pfVal(el); }); } catch(e) {} return m; }
+function _pfBox(el) { return el.closest('.field') || el.closest('.shift-row') || el.parentElement; }
+// 事前に入れた（値が変わった）欄に印を付ける
+function _pfMark(before) {
+  try {
+    var n = 0;
+    _pfFields().forEach(function(el){
+      var v = _pfVal(el); if (!v || v === (before[el.id] || '')) return;
+      el.classList.add('pf-chk'); n++;
+      var box = _pfBox(el); if (!box) return;
+      var lab = box.querySelector('label') || (box.classList.contains('shift-row') ? box.querySelector('span') : null);
+      if (lab && !box.querySelector('.pf-badge')) { var b = document.createElement('span'); b.className = 'pf-badge'; b.textContent = '仮入力'; lab.appendChild(b); }
+    });
+    if (n) _pfBarPaint();
+    return n;
+  } catch(e) { console.error('pf mark error (ignored):', e); return 0; }
+}
+function _pfClear() {
+  document.querySelectorAll('.pf-chk').forEach(function(el){ el.classList.remove('pf-chk'); });
+  document.querySelectorAll('.pf-badge').forEach(function(b){ b.remove(); });
+  var bar = document.getElementById('pfBar'); if (bar) bar.remove();
+}
+function _pfHiddenByToggle(el) {   // タブではなく「あり／なし」などで隠れている欄は数えない
+  for (var p = el.parentElement; p && p !== document.body; p = p.parentElement) {
+    if (p.classList && p.classList.contains('tk-pane')) return p.hasAttribute('data-part-off');
+    if (p.style && p.style.display === 'none') return true;
+  }
+  return false;
+}
+function _pfLeft() { return [].slice.call(document.querySelectorAll('.pf-chk')).filter(function(el){ return !_pfHiddenByToggle(el); }); }
+var _pfPtr = -1;
+function _pfBarPaint() {
+  var bar = document.getElementById('pfBar');
+  if (!bar) {
+    var info = document.getElementById('infoBox'); if (!info) return;
+    bar = document.createElement('div'); bar.id = 'pfBar'; info.parentNode.insertBefore(bar, info.nextSibling);
+  }
+  var left = _pfLeft().length;
+  bar.className = left ? '' : 'pf-done';
+  bar.innerHTML = left
+    ? '<span>🔵 大房で仮入力しています。青い「仮入力」の欄（あと ' + left + ' か所）をご確認のうえ、違うところだけ直してください。</span><button type="button" onclick="_pfNext()">次の仮入力へ ▶</button>'
+    : '<span>✅ 仮入力の欄はすべてご確認いただきました。</span>';
+}
+function _pfNext() {
+  var list = _pfLeft(); if (!list.length) { _pfBarPaint(); return; }
+  _pfPtr = (_pfPtr + 1) % list.length;
+  var el = list[_pfPtr], pane = el.closest('.tk-pane');
+  try { if (pane && pane.style.display === 'none' && typeof _tkShowTab === 'function') _tkShowTab(+pane.getAttribute('data-tab'), false); } catch(e) {}
+  setTimeout(function(){ try { el.scrollIntoView({ behavior:'smooth', block:'center' }); } catch(e) {} }, 50);
+}
+function _pfDone(el) {
+  if (!el || !el.classList || !el.classList.contains('pf-chk')) return;
+  el.classList.remove('pf-chk');
+  var box = _pfBox(el);
+  if (box && !box.querySelector('.pf-chk')) { var b = box.querySelector('.pf-badge'); if (b) { b.textContent = '確認済'; b.classList.add('pf-ok'); } }
+  _pfBarPaint();
+}
+['focusin','input','change'].forEach(function(ev){
+  document.addEventListener(ev, function(e){ try { if (e.isTrusted) _pfDone(e.target); } catch(_){} }, true);
+});
+
 function _tkAfterPrefill(resp) {
   if (!document.getElementById('f-contractRenewalCondOther')) return;   // 特定技能の企業フォームのときだけ
   if (document.getElementById('officeExtraRows') && !document.querySelector('#officeExtraRows .office-extra')) {   // 就業場所 2か所目以降
@@ -9523,7 +9672,7 @@ function confirmName(isMatch){
     //   起動時に流し込む。その後に途中保存/送信済み回答があればそちらで上書き（下書き優先）。
     //   すべて修正可能な通常の入力欄に入るだけなので、先方はそのまま直して送信できる。
     var _runSavedLoad = function(){
-    callRpc('form_load', { p_case_id: caseId, p_form_type: type, p_response_id: responseId || '' }).then(function(r){
+    return callRpc('form_load', { p_case_id: caseId, p_form_type: type, p_response_id: responseId || '' }).then(function(r){
       if (!r.ok) throw new Error('HTTP ' + r.status);
       return r.json();
     })
@@ -9566,6 +9715,7 @@ function confirmName(isMatch){
         }
 
         if (resp) {
+          try { _pfClear(); } catch (_pfc) {}   // ver.20261214.02: 会社が前に保存・送信した回答＝会社の回答なので「要確認」は付けない
           try {
             prefillForm(resp);
           } catch (prefillErr) {
@@ -9633,12 +9783,14 @@ function confirmName(isMatch){
         .then(_runSavedLoad);
     } else if (formPart && (type === 'company' || type === 'company_tokutei2')) {
       // ver.20261014.04: 確認用リンク（part=1）は案シスの会社マスタの内容を入れて開く（確認用リンクで保存した回答があれば、その内容）
+      var _pfB1 = _pfSnap();   // ver.20261214.02
       callRpc('form_prefill_company', { p_case_id: caseId, p_form_type: type })
         .then(function(r){ return r.ok ? r.json() : null; })
         .then(function(m){
           if (m && m.response && typeof m.response === 'object') {
             try { prefillForm(m.response); } catch(e){ console.error('company prefill error (ignored):', e); }
             try { _tkAfterPrefill(m.response); } catch(e){}
+            if (!m.id) _pfMark(_pfB1);   // ver.20261214.02: 大房が事前に入れた欄に「要確認」（会社が保存した回答を開いたときは付けない）
           }
           _draftResponseId = (m && m.id && !(m.response && m.response.formPart === FORM_PART3_NAME)) ? String(m.id) : '';
           if (m && m.response && ['企業情報', JP1_PART_NAME, '自社支援'].indexOf(m.response.formPart) < 0) _draftResponseId = '';   // ver.20261202.02: 1-4号だけ・介護だけ・農業だけの回答（未取込）を①の回答で上書きしない
@@ -9667,9 +9819,12 @@ function confirmName(isMatch){
     } else if ((formPartAll || !params.get('part')) && (type === 'company' || type === 'company_tokutei2')) {
       // ver.20261014.07: ①＋②の確認用リンク（part=12）：会社マスタを入れてから、通常どおり保存済みの回答を重ねる
       // ver.20261214.01: 「新しく記入」（part なし）も同じく、案シスの会社情報を入れて開く（会社の前回の回答があれば、その上に重ねる）
+      // ver.20261214.02: 案シスの雇用条件セット（事前にもらった雇用条件）も②に入れ、事前に入れた欄に「要確認」を付ける
+      var _pfB2 = _pfSnap(), _pfOwn = false, _pfEsN = 0;
       callRpc('form_prefill_company', { p_case_id: caseId, p_form_type: type })
         .then(function(r){ return r.ok ? r.json() : null; })
         .then(function(m){
+          _pfOwn = !!(m && m.id);
           if (m && m.response && typeof m.response === 'object') {
             var _mr = {}; Object.keys(m.response).forEach(function(k){ if (k !== 'formPart') _mr[k] = m.response[k]; });
             try { prefillForm(_mr); } catch(e){ console.error('company prefill error (ignored):', e); }
@@ -9683,6 +9838,23 @@ function confirmName(isMatch){
           }
         })
         .catch(function(e){ console.error('company prefill fetch error (ignored):', e); })
+        .then(function(){ return _pfOwn ? 0 : _pfLoadEs(); })
+        .then(function(n){
+          _pfEsN = n || 0;
+          if (_pfOwn) return;
+          if (_pfEsN) {
+            var el2 = document.getElementById('infoBox');
+            if (el2) {
+              var nm2 = String(caseName || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+              el2.style.background = '#eef2ff'; el2.style.borderColor = '#a5b4fc'; el2.style.color = '#3730a3';
+              el2.innerHTML = (nm2 ? '<span class="case-name">' + nm2 + '</span>' : '') + '🏢 <b>大房で会社情報と雇用条件を仮入力しています</b>。青い「仮入力」の欄をご確認のうえ、違うところだけ直し、空いている欄をご入力して送信してください。';
+            }
+          }
+          try { _tkApplyToggles(); } catch(e) {}
+          _pfMark(_pfB2);
+          try { _updateReqRemain(); } catch(e) {}
+        })
+        .catch(function(e){ console.error('pf mark error (ignored):', e); })
         .then(_runSavedLoad);
     } else if (type === 'company_gijinkoku' || type === 'company_designated46') {
       // ver.20261201.14: 技人国・46号の企業ヒアリングは、案シスに登録済みの会社情報（会社名・法人番号・住所・代表者・規模など）を入れて開く。
