@@ -229,7 +229,8 @@ html { scroll-padding-top: 70px; scroll-padding-bottom: 200px; }
 </div>
 
 <script>
-var FORM_VERSION = 'ver.20261214.03'; // 会社のヒアリングフォーム：案シスの雇用条件セットも入れて開き、大房が仮入力した欄に「仮入力」を付ける（.02 の「要確認」を「仮入力」に）
+var FORM_VERSION = 'ver.20261214.04'; // 下書き保存のあとURLを書き換えるとき、フォームの鍵（k）を残す（無いと2回目からの保存が鍵なしになる）
+// var FORM_VERSION = 'ver.20261214.03'; // 会社のヒアリングフォーム：案シスの雇用条件セットも入れて開き、大房が仮入力した欄に「仮入力」を付ける（.02 の「要確認」を「仮入力」に）
 // var FORM_VERSION = 'ver.20261214.02';
 // var FORM_VERSION = 'ver.20261214.01'; // 会社のヒアリングフォーム「新しく記入」（part なし）でも、案シスに登録済みの会社情報を入れて開く
 // var FORM_VERSION = 'ver.20261210.03'; // 申請人フォーム：性別を追加（必須）。家族滞在は性別が空でも送信できていたのを修正
@@ -9409,6 +9410,7 @@ async function saveDraft(auto) {
             + '&type=' + encodeURIComponent(type)
             + (caseName ? '&name=' + encodeURIComponent(caseName) : '')
             + '&response_id=' + encodeURIComponent(_draftResponseId)
+            + (params.get('k') ? '&k=' + encodeURIComponent(params.get('k')) : '')   // ver.20261210.01: 書き換えたURLにもフォームの鍵を残す（無いと2回目からの保存が鍵なしになる）
             + (currentLang ? '&lang=' + encodeURIComponent(currentLang) : '')
             + ((formPart || formPart3 || formPartAll) ? '&part=' + encodeURIComponent(params.get('part')) : '');   // ver.20261015.03: 確認用リンクは開き直しても同じ項目だけ
           history.replaceState(null, '', newUrl);
