@@ -229,7 +229,8 @@ html { scroll-padding-top: 70px; scroll-padding-bottom: 200px; }
 </div>
 
 <script>
-var FORM_VERSION = 'ver.20261217.01'; // 登録支援機関フォーム：事業所タブの支援体制の入れ物を <details> から <div> に（Safari などで「本店と同じ」のチェックが出ないことがあった）
+var FORM_VERSION = 'ver.20261217.02'; // 登録支援機関フォーム：職業紹介事業者の欄に、許可証・会社案内のPDFやスクショを入れるとAIが読み取り、確認してから反映（読めない欄は空欄のまま）
+// var FORM_VERSION = 'ver.20261217.01'; // 登録支援機関フォーム：事業所タブの支援体制の入れ物を <details> から <div> に（Safari などで「本店と同じ」のチェックが出ないことがあった）
 // var FORM_VERSION = 'ver.20261214.05'; // 登録支援機関フォーム：O-Linkのパスワードは英数字6〜20文字に（前は4文字から。セキュリティ診断 高-2）
 // var FORM_VERSION = 'ver.20261214.04'; // 下書き保存のあとURLを書き換えるとき、フォームの鍵（k）を残す（無いと2回目からの保存が鍵なしになる）
 // var FORM_VERSION = 'ver.20261214.03'; // 会社のヒアリングフォーム：案シスの雇用条件セットも入れて開き、大房が仮入力した欄に「仮入力」を付ける（.02 の「要確認」を「仮入力」に）
@@ -2559,6 +2560,85 @@ function _soAiMark(el){
   else { el.style.background='#f5f3ff'; el.style.borderColor='#7c3aed'; el.title='AIが支援計画書から入力しました（ご確認ください）';
     el.addEventListener('input',function(){ el.style.background=''; el.style.borderColor=''; },{once:true}); }
 }
+// ===== ver.20261217.02: 職業紹介事業者の欄：許可証・会社案内のPDFやスクショを入れるとAIが読み取り、確認してから反映 =====
+//   アップロード先：irai-docs/so_<登録支援機関ID>/jj/<時刻>_<ファイル名>　読み取り：so-plan-read（kind:'jj'）
+//   雇用保険適用事業所番号など読めなかった欄は空欄のまま。すでに入っている欄は、選んだときだけ上書き
+var _SO_JJ_FIELDS=[['name','f-so_jjName','名称'],['corpNo','f-so_jjCorpNo','法人番号'],['empInsNo','f-so_jjEmpInsNo','雇用保険適用事業所番号'],['zip','f-so_jjZip','郵便番号'],['pref','f-so_jjPref','都道府県'],['city','f-so_jjCity','市区町村'],['addressDetail','f-so_jjAddressDetail','町名丁目番地号等'],['tel','f-so_jjTel','電話番号'],['permitNo','f-so_jjPermitNo','許可届出番号'],['permitDate','f-so_jjPermitDate','受理年月日']];
+function _soJjEsc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];}); }
+function _soJjUploadHtml(){
+  return '<div id="so-jj-drop" ondragover="event.preventDefault();this.style.background=\'#ede9fe\';" ondragleave="this.style.background=\'\';" ondrop="event.preventDefault();this.style.background=\'\';_soJjFiles(event.dataTransfer&&event.dataTransfer.files);" style="border:2px dashed #7c3aed;border-radius:12px;padding:14px;margin-bottom:14px;text-align:center;cursor:pointer;" onclick="if(event.target.tagName!==\'BUTTON\'&&event.target.tagName!==\'INPUT\'&&!event.target.closest(\'#so-jj-ai\'))document.getElementById(\'f-so_jjFile\').click();">'
+    + '<div style="font-size:14px;font-weight:800;color:#6d28d9;">📎 許可証・会社案内のPDFやスクショから自動入力</div>'
+    + '<div style="font-size:12px;color:#4b5563;line-height:1.7;margin:6px 0 10px;">「有料職業紹介事業許可証」や会社案内、ホームページのスクショを<b>ここにドラッグ</b>するか、下のボタンで選んでください。<br>AIが読み取った内容を<b>確認してから</b>欄に入れます。読めなかった欄（雇用保険適用事業所番号など）は空欄のままです。</div>'
+    + '<input type="file" id="f-so_jjFile" accept=".pdf,image/*" style="display:none" onchange="_soJjFiles(this.files);this.value=\'\';">'
+    + '<button type="button" onclick="document.getElementById(\'f-so_jjFile\').click()" style="padding:11px 18px;background:#7c3aed;color:#fff;border:none;border-radius:10px;font-size:14px;font-weight:800;cursor:pointer;min-height:44px;">📄 ファイルを選ぶ（PDF・写真）</button>'
+    + '<div id="so-jj-ai" style="display:none;margin-top:10px;padding:10px 12px;border-radius:10px;font-size:13px;line-height:1.7;text-align:left;cursor:default;"></div>'
+    + '</div>';
+}
+function _soJjMsg(html,kind){
+  var b=document.getElementById('so-jj-ai'); if(!b) return;
+  var c={run:['#eff6ff','#1d4ed8','#bfdbfe'],ok:['#f5f3ff','#5b21b6','#c4b5fd'],ng:['#fef2f2','#b91c1c','#fecaca']}[kind||'run'];
+  b.style.display='block'; b.style.background=c[0]; b.style.color=c[1]; b.style.border='1px solid '+c[2]; b.innerHTML=html;
+}
+function _soJjFiles(files){
+  if(!files||!files.length) return;
+  var f=files[0];
+  if(!caseId){ alert('サンプル表示のため、読み取りはできません。'); return; }
+  if(!/pdf|image\//i.test(f.type||'') && !/\.(pdf|jpe?g|png|webp|gif|heic)$/i.test(f.name||'')){ _soJjMsg('⚠️ PDFか写真（スクショ）を入れてください。','ng'); return; }
+  if(f.size>30*1024*1024){ _soJjMsg('⚠️ ファイルが大きすぎます（30MBまで）。','ng'); return; }
+  _soJjMsg('⏳ <b>「'+_soJjEsc(f.name)+'」を読み取り中です…</b>（30秒ほど）','run');
+  var safeOrg='so_'+String(caseId).replace(/[^\w\-]+/g,'_');
+  _soPlanShrink(f).then(function(body){
+    var safe=String(f.name||'file').replace(/[^\w.\-]+/g,'_'); if(body!==f) safe=safe.replace(/\.[^.]*$/,'')+'.jpg';
+    var path=safeOrg+'/jj/'+Date.now()+'_'+safe;
+    var encPath=path.split('/').map(encodeURIComponent).join('/');
+    return fetch(SUPABASE_URL+'/storage/v1/object/irai-docs/'+encPath,{method:'POST',headers:{'apikey':SUPABASE_KEY,'Authorization':'Bearer '+SUPABASE_KEY,'Content-Type':body.type||'application/octet-stream'},body:body})
+      .then(function(res){
+        if(!res.ok){ _soJjMsg('⚠️ アップロードできませんでした（'+res.status+'）。お手数ですが各欄をご入力ください。','ng'); return; }
+        return fetch(SUPABASE_URL+'/functions/v1/so-plan-read',{method:'POST',headers:{'apikey':SUPABASE_KEY,'Authorization':'Bearer '+SUPABASE_KEY,'Content-Type':'application/json'},body:JSON.stringify({org_id:caseId,path:path,kind:'jj'})})
+          .then(function(r){ return r.json().catch(function(){ return {ok:false,error:'HTTP '+r.status}; }); })
+          .then(function(j){
+            if(!j||!j.ok){ _soJjMsg('⚠️ 自動読み取りができませんでした。お手数ですが各欄をご入力ください。<br><span style="font-size:11px;opacity:.8;">（'+_soJjEsc((j&&j.error)||'')+'）</span>','ng'); return; }
+            _soJjConfirm(j.data||{});
+          });
+      });
+  }).catch(function(){ _soJjMsg('⚠️ 通信エラーで読み取りができませんでした。各欄をご入力ください。','ng'); });
+}
+function _soJjNorm(k,v){
+  var s=String(v==null?'':v).trim(); if(!s) return '';
+  if(k==='corpNo'){ s=s.replace(/[^\d]/g,''); return s.length===13?s:''; }
+  if(k==='permitDate'){ s=s.replace(/[^\d]/g,''); return s.length===8?s:''; }
+  if(k==='zip'){ var z=s.replace(/[^\d]/g,''); return z.length===7?z.slice(0,3)+'-'+z.slice(3):s; }
+  if(k==='pref'){ var el=document.getElementById('f-so_jjPref'); if(el&&!Array.prototype.some.call(el.options,function(o){return o.value===s;})) return ''; }
+  return s;
+}
+function _soJjConfirm(d){
+  if(d.found===false){ _soJjMsg('ℹ️ この書類からは職業紹介事業者の情報が読み取れませんでした。許可証や会社案内をお試しいただくか、各欄をご入力ください。','ng'); return; }
+  window._soJjRead={};
+  var rows=_SO_JJ_FIELDS.map(function(f){
+    var val=_soJjNorm(f[0],d[f[0]]); window._soJjRead[f[0]]=val;
+    var el=document.getElementById(f[1]), cur=el?String(el.value||'').trim():'';
+    if(!val) return '<tr><td style="padding:4px 6px;white-space:nowrap;color:#6b7280;">'+f[2]+'</td><td style="padding:4px 6px;color:#9ca3af;">読み取れませんでした（空欄のまま）</td><td></td></tr>';
+    var same=(cur===val), chk=(!cur&&!same)?' checked':'';
+    var note=same?'<span style="color:#16a34a;font-size:11px;">入力済みと同じ</span>':(cur?'<div style="color:#b45309;font-size:11px;">今の入力：'+_soJjEsc(cur)+'（チェックすると上書き）</div>':'');
+    return '<tr><td style="padding:4px 6px;white-space:nowrap;">'+f[2]+'</td><td style="padding:4px 6px;"><b>'+_soJjEsc(val)+'</b>'+note+'</td><td style="padding:4px 6px;text-align:center;">'+(same?'':'<input type="checkbox" class="so-jj-chk" data-k="'+f[0]+'"'+chk+' style="width:18px;height:18px;">')+'</td></tr>';
+  }).join('');
+  _soJjMsg('<div style="font-weight:800;margin-bottom:6px;">✨ 読み取った内容をご確認ください'+(d.docType?'（'+_soJjEsc(d.docType)+'）':'')+'</div>'
+    + '<table style="width:100%;border-collapse:collapse;font-size:13px;background:#fff;border-radius:8px;">'+rows+'</table>'
+    + '<div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap;">'
+    + '<button type="button" onclick="_soJjApply()" style="flex:1;min-width:140px;padding:11px;background:#7c3aed;color:#fff;border:none;border-radius:10px;font-weight:800;font-size:14px;cursor:pointer;">✓ チェックした項目を反映</button>'
+    + '<button type="button" onclick="_soJjMsg(\'反映しませんでした。\',\'ok\')" style="padding:11px 16px;background:#fff;color:#6b7280;border:1.5px solid #d1d5db;border-radius:10px;font-weight:700;font-size:14px;cursor:pointer;">反映しない</button>'
+    + '</div>','ok');
+}
+function _soJjApply(){
+  var r=window._soJjRead||{}, n=0;
+  Array.prototype.forEach.call(document.querySelectorAll('.so-jj-chk'),function(c){
+    if(!c.checked) return; var k=c.getAttribute('data-k'), f=_SO_JJ_FIELDS.filter(function(x){return x[0]===k;})[0];
+    var el=f&&document.getElementById(f[1]); if(!el||!r[k]) return;
+    el.value=r[k]; try{ el.dispatchEvent(new Event('input',{bubbles:true})); el.dispatchEvent(new Event('change',{bubbles:true})); }catch(e){}
+    _soAiMark(el); el.title='AIが書類から入力しました（ご確認ください）'; n++;
+  });
+  _soJjMsg(n?('✅ <b>'+n+' か所に入れました。</b>紫色の欄をご確認ください。空いている欄（雇用保険適用事業所番号など）は分かればご入力ください。'):'ℹ️ 反映する項目が選ばれていませんでした。','ok');
+}
 function _soPlanAiFill(d){
   var n=0, g=function(id){return document.getElementById(id);};
   var nz=function(x){ return x!=null && String(x).trim()!==''; };
@@ -2763,6 +2843,7 @@ function buildSupportOrgForm() {
   h += '<button type="button" onclick="_soFormAddOffice()" style="margin-top:4px;padding:10px 16px;background:#eff6ff;color:#2563eb;border:1.5px solid #2563eb;border-radius:8px;font-weight:700;cursor:pointer;font-size:14px;">＋ 事業所を追加</button>';
   h += '</div>';
   h += '<div class="card"><div class="section-title">職業紹介事業者（該当する場合のみ）</div>';
+  h += _soJjUploadHtml();   // ver.20261217.02: 許可証・会社案内のPDFやスクショから読み取り、確認してから反映
   h += field('f-so_jjName','名称','text',false,'','');
   h += field('f-so_jjCorpNo','法人番号','text',false,'','');
   h += field('f-so_jjEmpInsNo','雇用保険適用事業所番号','text',false,'','');
