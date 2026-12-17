@@ -229,7 +229,8 @@ html { scroll-padding-top: 70px; scroll-padding-bottom: 200px; }
 </div>
 
 <script>
-var FORM_VERSION = 'ver.20261214.05'; // 登録支援機関フォーム：O-Linkのパスワードは英数字6〜20文字に（前は4文字から。セキュリティ診断 高-2）
+var FORM_VERSION = 'ver.20261217.01'; // 登録支援機関フォーム：事業所タブの支援体制の入れ物を <details> から <div> に（Safari などで「本店と同じ」のチェックが出ないことがあった）
+// var FORM_VERSION = 'ver.20261214.05'; // 登録支援機関フォーム：O-Linkのパスワードは英数字6〜20文字に（前は4文字から。セキュリティ診断 高-2）
 // var FORM_VERSION = 'ver.20261214.04'; // 下書き保存のあとURLを書き換えるとき、フォームの鍵（k）を残す（無いと2回目からの保存が鍵なしになる）
 // var FORM_VERSION = 'ver.20261214.03'; // 会社のヒアリングフォーム：案シスの雇用条件セットも入れて開き、大房が仮入力した欄に「仮入力」を付ける（.02 の「要確認」を「仮入力」に）
 // var FORM_VERSION = 'ver.20261214.02';
@@ -2255,7 +2256,8 @@ function _soOfficeSupportHtml(i){
       +'<input type="time" id="'+id('h_'+r[0]+'_f')+'" style="flex:1 1 90px;'+st+'"><span style="color:#9ca3af;">〜</span><input type="time" id="'+id('h_'+r[0]+'_t')+'" style="flex:1 1 90px;'+st+'">'
       +'<label style="font-size:12px;color:#6b7280;display:inline-flex;align-items:center;gap:4px;"><input type="checkbox" id="'+id('h_'+r[0]+'_n')+'">対応なし</label></div>';
   });
-  return '<details id="'+id('sup')+'" style="margin-top:8px;border-top:1px dashed #d1d5db;padding-top:6px;"><summary style="cursor:pointer;font-size:13px;font-weight:700;color:#4338ca;">この事業所の支援体制（本店と違うときだけ入力）</summary>'
+  // ver.20261217.01: <details> をやめて <div> に（Safari などで、タブで開いた事業所の「本店と同じ」チェックが出ないことがあったため。行の中では置き場に移すので表示されない）
+  return '<div class="so-ofc-sup" id="'+id('sup')+'" style="margin-top:8px;border-top:1px dashed #d1d5db;padding-top:6px;"><div class="so-ofc-sum" style="font-size:13px;font-weight:700;color:#4338ca;">この事業所の支援体制（本店と違うときだけ入力）</div>'
     + '<div class="so-ofc-desc" style="font-size:12px;color:#6b7280;line-height:1.6;margin:6px 0 10px;">この事業所で支援する外国人の支援計画書（1-17号）に使います。本店と同じ項目は「本店と同じ」のままで大丈夫です。</div>'
     + _soOfcSec(i,'mgr','支援責任者', '<div style="display:flex;flex-wrap:wrap;gap:6px;">'+inp('mgrName','氏名')+inp('mgrKana','ふりがな')+inp('mgrTitle','役職')+inp('mgrNameEn','🌐 氏名（英語）')+inp('mgrTitleEn','🌐 役職（英語）','100%')+'</div>')
     + _soOfcSec(i,'count','支援している外国人数・支援担当者数', '<div style="display:flex;flex-wrap:wrap;gap:6px;">'+inp('supporterCount','この事業所で支援している外国人数（人）','45%','num')+inp('supportStaffCount','この事業所の支援担当者数（人）','45%','num')+'</div>')
@@ -2264,7 +2266,7 @@ function _soOfficeSupportHtml(i){
     + _soOfcSec(i,'m','支援責任者名簿', roster('m','支援責任者'))
     + _soOfcSec(i,'s','支援担当者名簿', roster('s','支援担当者'))
     + _soOfcSec(i,'t','通訳者名簿', roster('t','通訳者'))
-    + '</details>';
+    + '</div>';
 }
 /* ver.20261201.10: 項目ごとの「本店と同じ」。チェックが入っている項目は入力欄を閉じ、送るときも本店（共通）の内容を使う。
    名簿も1つずつ（ver.20261201.12：本店の名簿を写して送るのはやめた。1-17号・O-Link・案シスも名簿ごとに 事業所→本店）。 */
@@ -2400,10 +2402,10 @@ function _soOfcTabsSync(){
   // 行の中にある入力欄を置き場へ（前回の回答を読み直して行を作り直したときは、古い入力欄を捨てる）
   document.querySelectorAll('#so-office-container .so-office-row').forEach(function(r){
     var i=r.getAttribute('data-sooidx'); rowIdx[i]=1;
-    var d=r.querySelector('details[id="f-so_office'+i+'_sup"]');
+    var d=r.querySelector('[id="f-so_office'+i+'_sup"]');
     if(d){ document.querySelectorAll('[id="f-so_office'+i+'_sup"]').forEach(function(x){ if(x!==d) x.remove(); }); pool.appendChild(d); }
   });
-  document.querySelectorAll('details[id^="f-so_office"][id$="_sup"]').forEach(function(d){ var m=d.id.match(/^f-so_office(\d+)_sup$/); if(m && !rowIdx[m[1]]) d.remove(); });
+  document.querySelectorAll('.so-ofc-sup[id^="f-so_office"][id$="_sup"]').forEach(function(d){ var m=d.id.match(/^f-so_office(\d+)_sup$/); if(m && !rowIdx[m[1]]) d.remove(); });
   var list=_soOfcList();
   if(!list.some(function(o){ return String(o.i)===String(window._soOfcSel); })) window._soOfcSel=-1;
   var dupN={}; list.forEach(function(o){ dupN[o.name]=(dupN[o.name]||0)+1; });
@@ -2430,7 +2432,7 @@ function _soOfcApply(){
     if(String(step.style.display)!=='none'){
       var d=document.getElementById('f-so_office'+sel+'_sup');
       if(d && d.parentNode!==panel){ panel.innerHTML=''; panel.appendChild(d); }
-      if(d){ d.open=true; var sm=d.querySelector('summary'); if(sm) sm.style.display='none'; var dsc=d.querySelector('.so-ofc-desc'); if(dsc) dsc.style.display='none'; d.style.borderTop='none'; d.style.background='#fff'; d.style.borderRadius='14px'; d.style.padding='16px'; d.style.boxShadow='0 1px 3px rgba(15,23,42,.08)'; d.style.marginTop='0'; }
+      if(d){ d.open=true; var sm=d.querySelector('.so-ofc-sum'); if(sm) sm.style.display='none'; var dsc=d.querySelector('.so-ofc-desc'); if(dsc) dsc.style.display='none'; d.style.borderTop='none'; d.style.background='#fff'; d.style.borderRadius='14px'; d.style.padding='16px'; d.style.boxShadow='0 1px 3px rgba(15,23,42,.08)'; d.style.marginTop='0'; }
       var nm=(_soOfcList().filter(function(o){ return String(o.i)===String(sel); })[0]||{}).name||'';
       if(!panel.querySelector('.so-ofc-head')) panel.insertAdjacentHTML('afterbegin','<div class="so-ofc-head card" style="margin-bottom:10px;"></div>');
       var hd=panel.querySelector('.so-ofc-head');
@@ -2439,7 +2441,7 @@ function _soOfcApply(){
     }
   });
   // 選んでいない事業所の入力欄は置き場へ戻す
-  document.querySelectorAll('.so-ofc-panel details[id$="_sup"]').forEach(function(d){ if(sel===-1 || d.id!=='f-so_office'+sel+'_sup'){ if(pool) pool.appendChild(d); } });
+  document.querySelectorAll('.so-ofc-panel .so-ofc-sup[id$="_sup"]').forEach(function(d){ if(sel===-1 || d.id!=='f-so_office'+sel+'_sup'){ if(pool) pool.appendChild(d); } });
 }
 document.addEventListener('input', function(e){ try{ if(e.target && /^f-so_(office\d+_(name|zip|city)|name|zip)$/.test(e.target.id||'')){ clearTimeout(window._soOfcT); window._soOfcT=setTimeout(_soOfcTabsSync, 400); } }catch(_){} });
 var _SO_STEP_LABELS = ['基本情報','支援体制','担当者・その他'];
@@ -3028,7 +3030,7 @@ function _soFillSupportLang(){
 }
 function _soFormValidate2(){
   try{ _soAutoStaffCount(); }catch(_){}
-  var go=function(id, msg){ try{ var e=document.getElementById(id)||document.querySelector('[name="'+id+'"]'); var st=e&&e.closest('.so-step'); if(st&&typeof _soGoStep==='function') _soGoStep(+st.getAttribute('data-sostep')); if(e) setTimeout(function(){ e.focus(); },300); }catch(_){} return msg; };
+  var go=function(id, msg){ try{ var e=document.getElementById(id)||document.querySelector('[name="'+id+'"]'); if(e && String(window._soOfcSel)!=='-1' && !e.closest('.so-ofc-sup')) window._soOfcSel=-1;   /* ver.20261217.01: 本店（共通）の欄が足りないときは、事業所のタブから本店のタブに戻して欄を見せる */ var st=e&&e.closest('.so-step'); if(st&&typeof _soGoStep==='function') _soGoStep(+st.getAttribute('data-sostep')); if(e) setTimeout(function(){ e.focus(); },300); }catch(_){} return msg; };
   // ver.20261118.01: O-Linkのパスワード（入力したときだけ：半角英数字4〜20文字）
   var _olp=document.getElementById('f-so_olinkPass'); if(_olp){ _olp.value=String(_olp.value||'').trim(); if(_olp.value && !/^[A-Za-z0-9]{6,20}$/.test(_olp.value)) return go('f-so_olinkPass','O-Linkのパスワードは半角の英字・数字で6〜20文字にしてください。'); }
   var chk=function(id){ var e=document.getElementById(id); return !!(e&&e.checked); };
