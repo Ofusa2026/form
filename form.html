@@ -229,7 +229,8 @@ html { scroll-padding-top: 70px; scroll-padding-bottom: 200px; }
 </div>
 
 <script>
-var FORM_VERSION = 'ver.20261217.02'; // 登録支援機関フォーム：職業紹介事業者の欄に、許可証・会社案内のPDFやスクショを入れるとAIが読み取り、確認してから反映（読めない欄は空欄のまま）
+var FORM_VERSION = 'ver.20261217.03'; // 会社のヒアリングフォーム：手当を4つ→6つまで入れられるように（案シス・1-6号と同じ）。途中の手当を消して足しても番号がかぶらないように
+// var FORM_VERSION = 'ver.20261217.02'; // 登録支援機関フォーム：職業紹介事業者の欄に、許可証・会社案内のPDFやスクショを入れるとAIが読み取り、確認してから反映（読めない欄は空欄のまま）
 // var FORM_VERSION = 'ver.20261217.01'; // 登録支援機関フォーム：事業所タブの支援体制の入れ物を <details> から <div> に（Safari などで「本店と同じ」のチェックが出ないことがあった）
 // var FORM_VERSION = 'ver.20261214.05'; // 登録支援機関フォーム：O-Linkのパスワードは英数字6〜20文字に（前は4文字から。セキュリティ診断 高-2）
 // var FORM_VERSION = 'ver.20261214.04'; // 下書き保存のあとURLを書き換えるとき、フォームの鍵（k）を残す（無いと2回目からの保存が鍵なしになる）
@@ -5189,6 +5190,7 @@ function _tkHcMonths() {
 var PF_ES_KEYS = ['officeName','officeNameEn','officeAddress','officeTel','jobDescription','salaryType','salaryMonthly',
   'allowance1Name','allowance1Amount','allowance1Cond','allowance2Name','allowance2Amount','allowance2Cond',
   'allowance3Name','allowance3Amount','allowance3Cond','allowance4Name','allowance4Amount','allowance4Cond',
+  'allowance5Name','allowance5Amount','allowance5Cond','allowance6Name','allowance6Amount','allowance6Cond',
   'fixedOTName','fixedOTAmount','fixedOTHours','deductTax','deductSocial','deductEmployment',
   'housingProvided','deductHousing','housingDetail','foodProvided','deductFood','foodDetail','utilityProvided','deductUtility',
   'deductOther1Name','deductOther1Amount','insKenpo','insPension','insEmp','insLabor',
@@ -5212,7 +5214,7 @@ function _pfEsToResp(es) {
   var al = { officeAddress:'officeAddr', officeAddressEn:'officeAddrEn', officeTel:'officeContact', jobDescription:'foreignerJobDesc',
              healthCheck:'healthCheckFreq', salaryRuleFlg:'wageRegulation', consultDept:'contactDept', consultName:'contactPerson', consultTel:'contactTel' };
   PF_ES_KEYS.forEach(function(k){ var v = g(k) || (al[k] ? g(al[k]) : ''); if (v) r[k] = v; });
-  for (var i = 1; i <= 4; i++) { if (!r['allowance' + i + 'Amount'] && g('allowance' + i + 'Amt')) r['allowance' + i + 'Amount'] = g('allowance' + i + 'Amt'); }
+  for (var i = 1; i <= 6; i++) { if (!r['allowance' + i + 'Amount'] && g('allowance' + i + 'Amt')) r['allowance' + i + 'Amount'] = g('allowance' + i + 'Amt'); }
   if (!r.fixedOTAmount && g('fixedOTAmt')) r.fixedOTAmount = g('fixedOTAmt');
   // 給与：案シスは形態ごとの欄（月給／時給／日給）。フォームは「給与形態＋基本給」
   if (g('salaryMonthly')) { r.salaryType = '月給'; r.salaryMonthly = g('salaryMonthly'); }
@@ -7616,8 +7618,8 @@ function finRow(label, prefix) {
 }
 
 var _allowanceCount = 1;
-var _maxAllowance = 4;
-var _nums = ['','①','②','③','④'];
+var _maxAllowance = 6;   // ver.20261217.03: 4→6（案シスの雇用条件セット・Saysay 1-6号と同じ6つまで）
+var _nums = ['','①','②','③','④','⑤','⑥'];
 
 function allowanceRow(n) {
   return '<div id="allowanceRow'+n+'" style="border:1px solid #e5e7eb;border-radius:8px;padding:10px;margin-bottom:6px;background:#f9fafb;">' +
@@ -7634,13 +7636,18 @@ function allowanceRow(n) {
 }
 
 function addAllowanceRow() {
-  if (_allowanceCount >= _maxAllowance) return;
-  _allowanceCount++;
   var container = document.getElementById('allowanceRows');
   if (!container) return;
+  // ver.20261217.03: 途中の手当を消したあとに足しても番号がかぶらないよう、空いている一番小さい番号を使う
+  var nn = 0;
+  for (var k = 1; k <= _maxAllowance; k++) { if (!document.getElementById('allowanceRow' + k)) { nn = k; break; } }
+  if (!nn) return;
   var div = document.createElement('div');
-  div.innerHTML = allowanceRow(_allowanceCount);
-  container.appendChild(div.firstChild);
+  div.innerHTML = allowanceRow(nn);
+  var next = null;
+  for (var j = nn + 1; j <= _maxAllowance; j++) { next = document.getElementById('allowanceRow' + j); if (next) break; }
+  container.insertBefore(div.firstChild, next);
+  _allowanceCount = container.querySelectorAll('[id^="allowanceRow"]').length;
   if (_allowanceCount >= _maxAllowance) {
     var btn = document.getElementById('addAllowanceBtn');
     if (btn) btn.style.display = 'none';
@@ -8206,6 +8213,8 @@ function collectData() {
       allowance2Name: val('f-allowance2Name'), allowance2Amount: val('f-allowance2Amount'), allowance2Cond: val('f-allowance2Cond'),
       allowance3Name: val('f-allowance3Name'), allowance3Amount: val('f-allowance3Amount'), allowance3Cond: val('f-allowance3Cond'),
       allowance4Name: val('f-allowance4Name'), allowance4Amount: val('f-allowance4Amount'), allowance4Cond: val('f-allowance4Cond'),
+      allowance5Name: val('f-allowance5Name'), allowance5Amount: val('f-allowance5Amount'), allowance5Cond: val('f-allowance5Cond'),   // ver.20261217.03
+      allowance6Name: val('f-allowance6Name'), allowance6Amount: val('f-allowance6Amount'), allowance6Cond: val('f-allowance6Cond'),
       fixedOTName: val('f-fixedOTName'), fixedOTAmount: val('f-fixedOTAmount'), fixedOTHours: val('f-fixedOTHours'),
       deductTax: val('f-deductTax'), deductSocial: val('f-deductSocial'), deductEmployment: val('f-deductEmployment'),
       housingProvided: val('f-housingProvided'), deductHousing: val('f-deductHousing'), housingDetail: val('f-housingDetail'),
@@ -10194,11 +10203,11 @@ function prefillForm(resp) {
   } catch(e) { console.error('jaimAgreement restore error (ignored):', e); }
 
   var maxAllow = 1;
-  for (var ai = 2; ai <= 4; ai++) {
+  for (var ai = 2; ai <= _maxAllowance; ai++) {   // ver.20261217.03: 6つまで
     if (resp['allowance'+ai+'Name'] || resp['allowance'+ai+'Amount']) maxAllow = ai;
   }
   for (var ai = 2; ai <= maxAllow; ai++) {
-    addAllowanceRow && addAllowanceRow();
+    if (!document.getElementById('allowanceRow' + ai)) addAllowanceRow && addAllowanceRow();
   }
   for (var ai = 1; ai <= maxAllow; ai++) {
     ['Name','Amount','Cond'].forEach(function(f) {
