@@ -230,7 +230,8 @@ html { scroll-padding-top: 70px; scroll-padding-bottom: 200px; }
 </div>
 
 <script>
-var FORM_VERSION = 'ver.20261221.01'; // ほかのサイトの枠（iframe）の中では表示しない（クリックジャッキング対策。セキュリティ診断 低-4）
+var FORM_VERSION = 'ver.20261221.02'; // 介護 1-2号：一度入力・送信した人数を、開き直しても表示する（①介護だけのリンク＝未取込の回答を読み、送信済みの日時も出す ②企業フォームの【介護】タブ＝欄が先にできていると回答が入らなかった不具合を修正）。一部だけのリンク（介護・農業・比較対象日本人・居住費）は自動保存でURLを書き換えない
+// var FORM_VERSION = 'ver.20261221.01'; // ほかのサイトの枠（iframe）の中では表示しない（クリックジャッキング対策。セキュリティ診断 低-4）
 // var FORM_VERSION = 'ver.20261220.01'; // 会社情報の読み込み（form_prefill_company）にも、フォームの鍵（k）と名前を一緒に送る（鍵の確認なしで会社情報を返さないようにするため。セキュリティ診断）
 // var FORM_VERSION = 'ver.20261217.03'; // 会社のヒアリングフォーム：手当を4つ→6つまで入れられるように（案シス・1-6号と同じ）。途中の手当を消して足しても番号がかぶらないように
 // var FORM_VERSION = 'ver.20261217.02'; // 登録支援機関フォーム：職業紹介事業者の欄に、許可証・会社案内のPDFやスクショを入れるとAIが読み取り、確認してから反映（読めない欄は空欄のまま）
@@ -4608,7 +4609,7 @@ function _kgRender() {
         var pv = { Kana: o.prev.kana, Ssw1: o.prev.s, Jp: o.prev.j, Epa: o.prev.e, Kaigo: o.prev.k, Mibun: o.prev.m };
         var _hasPv = false;
         Object.keys(pv).forEach(function(k){ var e = blk.querySelector('#' + _kgId(o.n, k)); if (e && pv[k] != null && pv[k] !== '' && !e.value) { e.value = pv[k]; _hasPv = true; } });
-        if (_hasPv) {   // ver.20261130.03: 前回の人数のまま送られないよう、事業所ごとに「今の人数を確認した」チェックを必須に
+        if (_hasPv && !o.prev.noCheck) {   // ver.20261130.03: 前回の人数のまま送られないよう、事業所ごとに「今の人数を確認した」チェックを必須に
           var ck = document.createElement('label');
           ck.style.cssText = 'display:flex;align-items:flex-start;gap:8px;font-size:13px;font-weight:700;color:#9a3412;background:#fff7ed;border:1.5px solid #fdba74;border-radius:8px;padding:10px;margin-top:8px;cursor:pointer;line-height:1.5;';
           ck.innerHTML = '<input type="checkbox" class="kg-ok" id="' + _kgId(o.n, 'Ok') + '" style="width:20px;height:20px;flex:none;margin-top:1px;"> 今日時点の人数を確認しました（特に「現在受け入れている1号特定技能外国人の数」）';
@@ -4622,7 +4623,7 @@ function _kgRender() {
       _kgSum(o.n);
       return;
     }
-    var _pd = (o.prev && o.prev.d) ? '<div style="font-size:11.5px;color:#9a3412;margin-top:4px;">前回（' + _kgEsc(o.prev.d) + '）にお答えいただいた人数を入れています。<b>変わったところだけ</b>直してください。</div>' : '';
+    var _pd = (o.prev && o.prev.saved === 'sent') ? '<div style="font-size:11.5px;color:#166534;margin-top:4px;">✅ ' + _kgEsc(o.prev.d) + ' に送信いただいた内容です。</div>' : (o.prev && o.prev.saved === 'draft') ? '<div style="font-size:11.5px;color:#1d4ed8;margin-top:4px;">💾 入力途中の内容を入れています。<b>まだ送信されていません。</b></div>' : (o.prev && o.prev.d) ? '<div style="font-size:11.5px;color:#9a3412;margin-top:4px;">前回（' + _kgEsc(o.prev.d) + '）にお答えいただいた人数を入れています。<b>変わったところだけ</b>直してください。</div>' : '';
     blk.querySelector('.kg-head').innerHTML =
       '<div style="font-size:12px;font-weight:800;color:#c2410c;">就業場所 ' + (i + 1) + '</div>' +
       '<div style="font-size:14px;font-weight:800;color:#1f2937;margin-top:2px;">' + (o.name ? _kgEsc(o.name) : '<span style="color:#dc2626;font-size:12px;">（「② 雇用条件」の就業場所に事業所名を入力してください）</span>') + '</div>' +
@@ -4630,6 +4631,64 @@ function _kgRender() {
     _kgSum(o.n);
   });
   list.querySelectorAll('.kg-office').forEach(function(b){ if (!keep[b.getAttribute('data-kg')]) b.remove(); });
+}
+// ver.20261221.02: 保存・送信済みの回答を、もう出来ている入力欄にも入れる（欄は回答を読む前に作られるため、作るときだけ入れると空欄のままになる）
+function _kgNorm(x) { x = String(x || ''); try { x = x.normalize('NFKC'); } catch(e) {} return x.replace(/\s/g, ''); }
+function _kgRespOf(resp, i) {   // 回答の i 番目（0始まり）の就業場所の人数。何も無ければ null
+  var pre = i === 0 ? 'kaigo' : 'office' + (i + 1) + 'Kaigo', o = {}, any = false;
+  Object.keys(KG_KEYS).forEach(function(k){ var v = resp[pre + KG_KEYS[k].slice(5)]; o[k] = (v == null) ? '' : String(v); if (o[k] !== '') any = true; });
+  return any ? o : null;
+}
+function _kgFillResp(resp) {
+  if (formPartKg || !resp) return;
+  var list = document.getElementById('kgOfficeList'); if (!list) return;
+  _kgOffices().forEach(function(o, i){
+    var blk = list.querySelector('.kg-office[data-kg="' + o.n + '"]'); if (!blk) return;
+    var v = _kgRespOf(resp, i), nm = resp[i === 0 ? 'officeName' : 'office' + (i + 1) + 'Name'];
+    if (!v) {   // 先に入れた人数が別の事業所のものなら消す
+      if (!nm || !blk.getAttribute('data-kgfrom') || _kgNorm(nm) === blk.getAttribute('data-kgfrom')) return;
+      v = {}; Object.keys(KG_KEYS).forEach(function(k){ v[k] = ''; });
+    }
+    Object.keys(v).forEach(function(k){ var e = document.getElementById(_kgId(o.n, k)); if (e) e.value = v[k]; });
+    blk.setAttribute('data-kgfrom', _kgNorm(nm));
+    _kgSum(o.n);
+  });
+  try { _updateReqRemain(); } catch(e) {}
+}
+// ver.20261221.02: 介護だけのリンク：まだ案シスに取り込まれていない、前に入力・送信した回答を就業場所に入れる
+//   m＝form_prefill_company の返り値（介護だけの回答のときだけ使う）。案シスの人数の方が新しい日付なら案シスを使う
+var _kgSentRow = false;   // 送信済みの回答を開いている（書きかけで上書きしないよう、自動保存を止める）
+var _kgSentAt = '';
+function _kgToday() { var t = new Date(); return t.getFullYear() + '-' + ('0' + (t.getMonth() + 1)).slice(-2) + '-' + ('0' + t.getDate()).slice(-2); }
+function _kgUseSaved(m) {
+  var resp = m && m.id && m.response; if (!resp || resp.formPart !== '介護 事業所の概要') return;
+  var by = {}, day = String(resp.kaigoHearingDate || ''), sent = !!m.submitted_at, used = 0, inLink = {};
+  for (var i = 0; i < 10; i++) {
+    var nm = resp[i === 0 ? 'officeName' : 'office' + (i + 1) + 'Name'], v = _kgRespOf(resp, i);
+    if (nm && v) by[_kgNorm(nm)] = v;
+  }
+  _kgUrlOffices = _kgUrlOffices.map(function(o){
+    var k = _kgNorm(o.n), v = by[k]; inLink[k] = 1;
+    if (!v || (o.d && day && o.d > day)) return o;
+    used++;
+    return { id: o.id, n: o.n, a: o.a, kana: v.Kana, s: v.Ssw1, j: v.Jp, e: v.Epa, k: v.Kaigo, m: v.Mibun, d: day, saved: sent ? 'sent' : 'draft',
+             noCheck: day === _kgToday() && (sent || !resp.kaigoPrevConfirmed) };   // 今日の回答なら「今日時点の人数を確認」は聞き直さない
+  });
+  if (!used) return;
+  // この回答の就業場所がすべてこのリンクにあるときだけ、同じ回答を直す（無い就業場所の人数を消さないため。違うときは新しい回答にする）
+  if (!Object.keys(by).every(function(k){ return inLink[k]; })) return;
+  _draftResponseId = String(m.id);
+  if (sent && used === _kgUrlOffices.length) { _kgSentRow = true; _kgSentAt = m.submitted_at; }
+}
+function _kgSentInfo() {   // 送信済みの案内とボタン
+  if (!_kgSentRow) return;
+  var el = document.getElementById('infoBox'), b = document.getElementById('btn-submit'), t = new Date(_kgSentAt);
+  var at = isNaN(t) ? '' : (t.getMonth() + 1) + '月' + t.getDate() + '日 ' + t.getHours() + ':' + ('0' + t.getMinutes()).slice(-2) + ' に';
+  if (el) {
+    el.style.background = '#dcfce7'; el.style.borderColor = '#86efac'; el.style.color = '#166534';
+    el.innerHTML = (caseName ? '<span class="case-name">' + _kgEsc(caseName) + '</span>' : '') + '✅ <b>' + at + '送信済みです。</b>送信いただいた内容を表示しています。変わったところがあるときだけ、直して「修正を再送信する」を押してください。';
+  }
+  if (b) b.textContent = '✏️ 修正を再送信する';
 }
 function _kgSum(n) {
   var t = 0, any = false;
@@ -5336,7 +5395,7 @@ function _tkAfterPrefill(resp) {
       addOfficeRow({ Name: resp['office' + _on + 'Name'], NameEn: resp['office' + _on + 'NameEn'], Address: resp['office' + _on + 'Address'], Tel: resp['office' + _on + 'Tel'] });
     }
   }
-  try { window._kgResp = resp; _kgApply(); } catch(_kgf) {}   // ver.20261130.01: 【分野別】介護 1-2号の回答を戻す
+  try { window._kgResp = resp; _kgApply(); _kgFillResp(resp); } catch(_kgf) {}   // ver.20261130.01: 【分野別】介護 1-2号の回答を戻す
   String(resp.healthCheckM || '').split(/[,、，・\s]+/).map(function(m){
     m = String(m).replace(/[０-９]/g, function(c){ return String.fromCharCode(c.charCodeAt(0) - 0xFEE0); }).replace(/[^0-9]/g, '');
     return m ? String(parseInt(m, 10)) : '';
@@ -9408,6 +9467,7 @@ async function submitForm() {
     if (_saveObj && _saveObj.error) { throw new Error('SAVE_REJECTED:' + _saveObj.error); }
     if (_saveObj && _saveObj.id) _doneId = _saveObj.id;
     if (_doneId) _draftResponseId = _doneId;
+    if (formPartKg) _kgSentRow = true;   // ver.20261221.02
     var _mc = document.getElementById('mainContent');
     var okBanner = document.getElementById('submitOkBanner');
     if (!okBanner) {
@@ -9455,6 +9515,7 @@ var _draftResponseId = responseId || '';
 var _autoSaveTimer = null;
 
 async function saveDraft(auto) {
+  if (auto && _kgSentRow) return;   // ver.20261221.02: 送信済みの介護の回答を、書きかけで上書きしない（直したら「修正を再送信する」）
   var btn = document.getElementById('btn-draft');
   var msg = document.getElementById('draftSavedMsg');
   if (btn) { btn.disabled = true; btn.textContent = auto ? '⏳ 自動保存中...' : '⏳ 保存中...'; }
@@ -9509,7 +9570,7 @@ async function saveDraft(auto) {
             + (params.get('k') ? '&k=' + encodeURIComponent(params.get('k')) : '')   // ver.20261210.01: 書き換えたURLにもフォームの鍵を残す（無いと2回目からの保存が鍵なしになる）
             + (currentLang ? '&lang=' + encodeURIComponent(currentLang) : '')
             + ((formPart || formPart3 || formPartAll) ? '&part=' + encodeURIComponent(params.get('part')) : '');   // ver.20261015.03: 確認用リンクは開き直しても同じ項目だけ
-          history.replaceState(null, '', newUrl);
+          if (!(formPartKg || formPartNg || formPartJp || formPartHs)) history.replaceState(null, '', newUrl);   // ver.20261221.02: 一部だけのリンクは元のURLのまま（書き換えると、再読み込みで企業フォーム全体が空で開いてしまう）
         }
       } catch(_) {}
     }
@@ -9607,6 +9668,9 @@ function _updateReqRemain(){
     // ver.20261125.03: 1行に短く（スマホで入力する場所を広く）
     el.style.whiteSpace='nowrap'; el.style.overflow='hidden'; el.style.textOverflow='ellipsis'; el.style.padding='6px 10px';
     if(n>0){ el.style.background='#fff7ed'; el.style.color='#9a3412'; el.style.border='1px solid #fed7aa'; el.innerHTML='📝 '+_reqShort('remain', n); el.title=_reqT('remain', n).replace(/<[^>]+>/g,' '); }
+    else if(_isCompanyForm && !_formDirty && /再送信|送信済み/.test((document.getElementById('btn-submit')||{}).textContent||'')){   // ver.20261221.02: 企業フォームで送信済み・直していないとき
+      el.style.background='#dcfce7'; el.style.color='#166534'; el.style.border='1px solid #86efac'; el.innerHTML='✅ <b>送信済みです（直したときだけ、もう一度送信）</b>'; el.title='';
+    }
     else { el.style.background='#eff6ff'; el.style.color='#1d4ed8'; el.style.border='1px solid #bfdbfe'; el.innerHTML='✅ '+_reqShort('done', 0); el.title=''; }
   }, 300);
 }
@@ -9836,20 +9900,27 @@ function confirmName(isMatch){
     });
     };
     if (formPartKg) {
-      // ver.20261130.01: 介護だけのリンク：前の回答は読まない（会社の回答を上書きしないよう、送信は新しい回答として作る）
+      // ver.20261130.01: 介護だけのリンク：会社フォーム全体の回答は読まない（上書きもしない）。介護だけの回答は _kgUseSaved で読む（ver.20261221.02）
       _draftResponseId = '';
       // ver.20261130.03: URLを短くするため、就業場所は kgs=（事業所名の id 8桁, カンマ区切り）で受け取り、前回の人数とあわせて案シスから読む
       var _kgs = String(params.get('kgs') || '').split(',').map(function(x){ return x.trim(); }).filter(Boolean);
       if (_kgs.length) {
+        // ver.20261221.02: 前に入力・送信した回答（案シスに未取込のもの）もあわせて読む。読めなくても就業場所は出す
+        var _kgSaved = callRpc('form_prefill_company', { p_case_id: caseId, p_form_type: type })
+          .then(function(r){ return r.ok ? r.json() : null; })
+          .catch(function(e){ console.error('kaigo saved load error (ignored):', e); return null; });
         callRpc('form_kaigo_offices', { p_case_id: caseId })
           .then(function(r){ return r.ok ? r.json() : []; })
-          .then(function(a){
+          .then(function(a){ return _kgSaved.then(function(m){ return [a, m]; }); })
+          .then(function(am){
+            var a = am[0];
             a = Array.isArray(a) ? a : [];
             var by = {}; a.forEach(function(o){ if (o && o.id) by[o.id] = o; });
             _kgUrlOffices = _kgs.map(function(id){ return by[id]; }).filter(Boolean).slice(0, 10);
+            try { _kgUseSaved(am[1]); } catch(e) { console.error('kaigo saved apply error (ignored):', e); }
             _kgLoading = false;
             var list = document.getElementById('kgOfficeList'); if (list) list.innerHTML = '';
-            try { _kgApply(); _updateReqRemain(); } catch(e) {}
+            try { _kgApply(); _kgSentInfo(); _updateReqRemain(); } catch(e) {}
           })
           .catch(function(e){ console.error('kaigo offices load error (ignored):', e); _kgLoading = false; try { _kgRender(); } catch(_r) {} });
       }
