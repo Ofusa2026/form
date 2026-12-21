@@ -2,6 +2,7 @@
 <html lang="ja">
 <head>
 <meta charset="UTF-8">
+<script>/* ver.20261221: ほかのサイトの枠（iframe）の中では表示しない（クリックジャッキング対策。RSO の O-Link タブ＝srcdoc は除く。セキュリティ診断 低-4） */(function(){try{if(window.top!==window.self&&location.protocol!=="about:"){document.documentElement.style.display="none";try{window.top.location.replace(location.href);}catch(e){}}}catch(e){}})();</script>
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>ヒアリングフォーム</title>
 <style>
@@ -229,7 +230,8 @@ html { scroll-padding-top: 70px; scroll-padding-bottom: 200px; }
 </div>
 
 <script>
-var FORM_VERSION = 'ver.20261220.01'; // 会社情報の読み込み（form_prefill_company）にも、フォームの鍵（k）と名前を一緒に送る（鍵の確認なしで会社情報を返さないようにするため。セキュリティ診断）
+var FORM_VERSION = 'ver.20261221.01'; // ほかのサイトの枠（iframe）の中では表示しない（クリックジャッキング対策。セキュリティ診断 低-4）
+// var FORM_VERSION = 'ver.20261220.01'; // 会社情報の読み込み（form_prefill_company）にも、フォームの鍵（k）と名前を一緒に送る（鍵の確認なしで会社情報を返さないようにするため。セキュリティ診断）
 // var FORM_VERSION = 'ver.20261217.03'; // 会社のヒアリングフォーム：手当を4つ→6つまで入れられるように（案シス・1-6号と同じ）。途中の手当を消して足しても番号がかぶらないように
 // var FORM_VERSION = 'ver.20261217.02'; // 登録支援機関フォーム：職業紹介事業者の欄に、許可証・会社案内のPDFやスクショを入れるとAIが読み取り、確認してから反映（読めない欄は空欄のまま）
 // var FORM_VERSION = 'ver.20261217.01'; // 登録支援機関フォーム：事業所タブの支援体制の入れ物を <details> から <div> に（Safari などで「本店と同じ」のチェックが出ないことがあった）
