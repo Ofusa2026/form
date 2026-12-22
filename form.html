@@ -230,7 +230,8 @@ html { scroll-padding-top: 70px; scroll-padding-bottom: 200px; }
 </div>
 
 <script>
-var FORM_VERSION = 'ver.20261222.02'; // 登録支援機関で申請人のメールアドレスが決まっているとき（株式会社ICエイジアなど）は、ヒアリングのメールアドレス欄を申請人に出さず、決まっているアドレスをそのまま送る
+var FORM_VERSION = 'ver.20261222.03'; // 企業ヒアリング：受入経験「あり」で役員情報を聞いていないのに「役員のふりがなを入力してください」で送信できなくなっていたのを修正（画面に無い欄は必須にしない）
+// var FORM_VERSION = 'ver.20261222.02'; // 登録支援機関で申請人のメールアドレスが決まっているとき（株式会社ICエイジアなど）は、ヒアリングのメールアドレス欄を申請人に出さず、決まっているアドレスをそのまま送る
 // var FORM_VERSION = 'ver.20261222.01'; // 同上（最初はグレーアウト表示にしていた）
 // var FORM_VERSION = 'ver.20261221.02'; // 介護 1-2号：一度入力・送信した人数を、開き直しても表示する（①介護だけのリンク＝未取込の回答を読み、送信済みの日時も出す ②企業フォームの【介護】タブ＝欄が先にできていると回答が入らなかった不具合を修正）。一部だけのリンク（介護・農業・比較対象日本人・居住費）は自動保存でURLを書き換えない
 // var FORM_VERSION = 'ver.20261221.01'; // ほかのサイトの枠（iframe）の中では表示しない（クリックジャッキング対策。セキュリティ診断 低-4）
@@ -9174,18 +9175,34 @@ function _validateInner() {
     if (type === 'company' || type === 'company_tokutei2' || type === 'company_gijinkoku' || type === 'company_designated46' || type === 'company_designated9') {
     if (!val('f-coName')) return '会社名は必須です。';
     // ver.20261008.01: 役員情報では、氏名を入力した人は「ふりがな」も必須（代表者以外も含む）
-    var _offNames = document.querySelectorAll('#officers-container input[id^="f-officer"][id$="Name"]');
-    for (var _oi = 0; _oi < _offNames.length; _oi++) {
-      var _nEl = _offNames[_oi];
-      if (_nEl.id.indexOf('NameEn') >= 0) continue; // 念のため英語名は対象外
-      var _nm = (_nEl.value || '').trim();
-      if (!_nm) continue;
-      var _kId = _nEl.id.replace(/Name$/, 'Kana');
-      var _kEl = document.getElementById(_kId);
-      if (!_kEl || !(_kEl.value || '').trim()) {
-        try { if (_kEl) _kEl.focus(); } catch (e) {}
-        return '役員「' + _nm + '」のふりがなを入力してください（氏名を入力した方はふりがなが必須です）。';
+    // ver.20261222.03: ただし画面に出ていない役員欄は対象外。受入経験「あり」の会社では役員情報カードを
+    //   出さない（ver.20261009.02）のに、案シスの役員が裏で入っていると「ふりがなを入力してください」で
+    //   止まり、入力する場所が無いまま送信できなくなっていた。タブを一時的に全部開いて表示／非表示を見る。
+    var _offRun = function() {
+      var _offNames = document.querySelectorAll('#officers-container input[id^="f-officer"][id$="Name"]');
+      for (var _oi = 0; _oi < _offNames.length; _oi++) {
+        var _nEl = _offNames[_oi];
+        if (_nEl.id.indexOf('NameEn') >= 0) continue; // 念のため英語名は対象外
+        if (_nEl.offsetParent === null) continue;     // ver.20261222.03: 聞いていない（非表示の）役員欄
+        var _nm = (_nEl.value || '').trim();
+        if (!_nm) continue;
+        var _kId = _nEl.id.replace(/Name$/, 'Kana');
+        var _kEl = document.getElementById(_kId);
+        if (!_kEl || !(_kEl.value || '').trim()) {
+          return { el: _kEl, msg: '役員「' + _nm + '」のふりがなを入力してください（氏名を入力した方はふりがなが必須です）。' };
+        }
       }
+      return null;
+    };
+    var _offErr = null;
+    try {
+      var _offRes = (typeof _tkWithAllTabs === 'function' && typeof _tkTabsOn !== 'undefined' && _tkTabsOn)
+        ? _tkWithAllTabs(_offRun) : _offRun();
+      _offErr = (_offRes && typeof _offRes === 'object' && 'r' in _offRes) ? _offRes.r : _offRes;
+    } catch (_oe) { console.error('officer kana check error (ignored):', _oe); }
+    if (_offErr) {
+      try { if (_offErr.el) _offErr.el.focus(); } catch (e) {}
+      return _offErr.msg;
     }
     return null;
   }
