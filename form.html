@@ -230,7 +230,8 @@ html { scroll-padding-top: 70px; scroll-padding-bottom: 200px; }
 </div>
 
 <script>
-var FORM_VERSION = 'ver.20261222.03'; // 企業ヒアリング：受入経験「あり」で役員情報を聞いていないのに「役員のふりがなを入力してください」で送信できなくなっていたのを修正（画面に無い欄は必須にしない）
+var FORM_VERSION = 'ver.20261223.01'; // ヒアリング：来日回数・COE申請回数・不許可回数に -1 などマイナスを入れられないようにし、「最後に日本に来た日」があるのに来日回数が 0 なら「入力項目にエラーがあります」
+// var FORM_VERSION = 'ver.20261222.03'; // 企業ヒアリング：受入経験「あり」で役員情報を聞いていないのに「役員のふりがなを入力してください」で送信できなくなっていたのを修正（画面に無い欄は必須にしない）
 // var FORM_VERSION = 'ver.20261222.02'; // 登録支援機関で申請人のメールアドレスが決まっているとき（株式会社ICエイジアなど）は、ヒアリングのメールアドレス欄を申請人に出さず、決まっているアドレスをそのまま送る
 // var FORM_VERSION = 'ver.20261222.01'; // 同上（最初はグレーアウト表示にしていた）
 // var FORM_VERSION = 'ver.20261221.02'; // 介護 1-2号：一度入力・送信した人数を、開き直しても表示する（①介護だけのリンク＝未取込の回答を読み、送信済みの日時も出す ②企業フォームの【介護】タブ＝欄が先にできていると回答が入らなかった不具合を修正）。一部だけのリンク（介護・農業・比較対象日本人・居住費）は自動保存でURLを書き換えない
@@ -3413,6 +3414,8 @@ function _hcAreaSync(fromCb){
   var w=document.getElementById('hcAreaWarn'), c1=document.getElementById('hcRoom75cb'), c2=document.getElementById('hcBed45cb');
   if(w) w.style.display = (on && ((c1&&!c1.checked)||(c2&&!c2.checked))) ? 'block' : 'none';   // 外したら「確保する必要があります」
 }
+// ver.20261223.01: 回数の欄から、マイナス・小数をとる（-1 などは消す）
+function _cntFix(el){ if(!el) return; var v=String(el.value||''); if(v==='') return; var n=Number(v); if(!isFinite(n) || n<0){ el.value=''; return; } if(Math.floor(n)!==n) el.value=String(Math.floor(n)); }
 function field(id, label, inputType, required, placeholder, transKey, options) {
   var h = '<div class="field">';
   h += '<label>' + label + (required ? '<span class="req">*</span>' : '') + '</label>';
@@ -3434,7 +3437,9 @@ function field(id, label, inputType, required, placeholder, transKey, options) {
       // ver.20260803.13: メアド欄はスペース入力を除去し、メール用キーボード・自動大文字/補正オフ
       h += '<input type="email" id="f-email" placeholder="' + placeholder + '" inputmode="email" autocapitalize="off" autocorrect="off" spellcheck="false" oninput="this.value=this.value.replace(/\\s/g,\'\')">';
     } else {
-      h += '<input type="' + inputType + '" id="' + id + '" placeholder="' + placeholder + '">';
+      // ver.20261223.01: 来日回数・COE申請回数・不許可回数は 0 より小さい数（-1 など）を入れられない
+      var _cnt0 = (id === 'f-entryCount' || id === 'f-coeCount' || id === 'f-coeDenied');
+      h += '<input type="' + inputType + '" id="' + id + '" placeholder="' + placeholder + '"' + (_cnt0 ? ' min="0" step="1" inputmode="numeric" onkeydown="if(event.key===\'-\'||event.key===\'e\'||event.key===\'E\'||event.key===\'.\'||event.key===\'+\')event.preventDefault()" oninput="_cntFix(this)"' : '') + '>';
     }
   }
   h += '</div>';
@@ -9260,6 +9265,15 @@ function _validateInner() {
   }
   if ((type==='tokutei_nintei' || type==='gijinkoku_nintei' || /^jisshu[13]_nintei$/.test(type)) && !val('f-entryCount')) return '来日回数を入力してください。';
   if ((type==='tokutei_nintei' || type==='gijinkoku_nintei' || /^jisshu[13]_nintei$/.test(type)) && !val('f-coeCount')) return 'COE申請回数を入力してください。';
+  // ver.20261223.01: 回数は 0 以上／「最後に日本に来た日」が入っているのに来日回数が 0 はエラー
+  if (document.getElementById('f-entryCount')) {
+    var _ec = val('f-entryCount'), _cc = val('f-coeCount'), _cd = val('f-coeDenied');
+    if (_ec !== '' && !(Number(_ec) >= 0)) return '入力項目にエラーがあります：来日回数は 0 以上の数で入力してください。';
+    if (_cc !== '' && !(Number(_cc) >= 0)) return '入力項目にエラーがあります：COE申請回数は 0 以上の数で入力してください。';
+    if (_cd !== '' && !(Number(_cd) >= 0)) return '入力項目にエラーがあります：不許可の回数は 0 以上の数で入力してください。';
+    if ((val('f-lastEntryFrom') || val('f-lastEntryTo')) && !(Number(_ec) >= 1)) return '入力項目にエラーがあります：「最後に日本に来た日」が入っているので、日本に来た回数は 1 以上で入力してください。';
+    if (_cd !== '' && _cc !== '' && Number(_cd) > Number(_cc)) return '入力項目にエラーがあります：不許可の回数が、COE申請回数より多くなっています。';
+  }
 
   // ver.20261102.01: 技能実習の必須チェック
   if (isJisshu) {
