@@ -230,7 +230,8 @@ html { scroll-padding-top: 70px; scroll-padding-bottom: 200px; }
 </div>
 
 <script>
-var FORM_VERSION = 'ver.20261225.02'; // 身分系（日本人の配偶者等など）のヒアリング（type=mibun_nintei／mibun_koushin／mibun_henkou）を追加。特定技能・技人国の質問（技能試験・日本語試験・学歴など）を出さない
+var FORM_VERSION = 'ver.20261225.03'; // この案件（case_1798084178963）だけ、特定技能用のURLで開いても身分系のフォームにする
+// var FORM_VERSION = 'ver.20261225.02'; // 身分系（日本人の配偶者等など）のヒアリング（type=mibun_nintei／mibun_koushin／mibun_henkou）を追加。特定技能・技人国の質問（技能試験・日本語試験・学歴など）を出さない
 // var FORM_VERSION = 'ver.20261225.01'; // 企業ヒアリング（技人国）：「必要書類のアップロード」の欄をやめ、いつもの「書類アップロード」のページから送ってもらう案内に変えた（この欄は「失敗しました（400）」で保存できず、保存できても担当に知らせが届かなかった）
 // var FORM_VERSION = 'ver.20261223.01'; // ヒアリング：来日回数・COE申請回数・不許可回数に -1 などマイナスを入れられないようにし、「最後に日本に来た日」があるのに来日回数が 0 なら「入力項目にエラーがあります」
 // var FORM_VERSION = 'ver.20261222.03'; // 企業ヒアリング：受入経験「あり」で役員情報を聞いていないのに「役員のふりがなを入力してください」で送信できなくなっていたのを修正（画面に無い欄は必須にしない）
@@ -355,6 +356,8 @@ if (!caseId) {
   if (_companyParam) caseId = (_companyParam.indexOf('co_') === 0) ? _companyParam : ('co_' + _companyParam);
 }
 var type    = params.get('type') || '';   // tokutei_nintei / tokutei_koushin / tokutei_henkou / gijinkoku_nintei / gijinkoku_koushin / gijinkoku_henkou / company
+// ver.20261225.03: case_1798084178963（身分系：日本人の配偶者等）だけ、特定技能用のURLで開かれても身分系のフォームにする（この案件専用）
+if (caseId === 'case_1798084178963' && /^tokutei_(nintei|koushin|henkou)$/.test(type)) { type = type.replace(/^tokutei_/, 'mibun_'); }
 var view    = params.get('view') || '';   // ver.20260917.02: view=upload で「カテゴリー判定＋必要書類アップロード」だけ表示
 var cofolder = params.get('cofolder') || '';   // ver.20260917.07: 会社DriveフォルダID（あればGAS経由でDriveへコピー）
 var codir = params.get('codir') || '';   // ver.20260917.08: 会社フォルダ内のサブフォルダ名（既定は企業書類）
