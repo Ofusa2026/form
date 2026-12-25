@@ -230,7 +230,8 @@ html { scroll-padding-top: 70px; scroll-padding-bottom: 200px; }
 </div>
 
 <script>
-var FORM_VERSION = 'ver.20261225.01'; // 企業ヒアリング（技人国）：「必要書類のアップロード」の欄をやめ、いつもの「書類アップロード」のページから送ってもらう案内に変えた（この欄は「失敗しました（400）」で保存できず、保存できても担当に知らせが届かなかった）
+var FORM_VERSION = 'ver.20261225.02'; // 身分系（日本人の配偶者等など）のヒアリング（type=mibun_nintei／mibun_koushin／mibun_henkou）を追加。特定技能・技人国の質問（技能試験・日本語試験・学歴など）を出さない
+// var FORM_VERSION = 'ver.20261225.01'; // 企業ヒアリング（技人国）：「必要書類のアップロード」の欄をやめ、いつもの「書類アップロード」のページから送ってもらう案内に変えた（この欄は「失敗しました（400）」で保存できず、保存できても担当に知らせが届かなかった）
 // var FORM_VERSION = 'ver.20261223.01'; // ヒアリング：来日回数・COE申請回数・不許可回数に -1 などマイナスを入れられないようにし、「最後に日本に来た日」があるのに来日回数が 0 なら「入力項目にエラーがあります」
 // var FORM_VERSION = 'ver.20261222.03'; // 企業ヒアリング：受入経験「あり」で役員情報を聞いていないのに「役員のふりがなを入力してください」で送信できなくなっていたのを修正（画面に無い欄は必須にしない）
 // var FORM_VERSION = 'ver.20261222.02'; // 登録支援機関で申請人のメールアドレスが決まっているとき（株式会社ICエイジアなど）は、ヒアリングのメールアドレス欄を申請人に出さず、決まっているアドレスをそのまま送る
@@ -1018,7 +1019,7 @@ function blockMarried() { return ''; }
 // ver.20261028.02: 変更・更新で案シスの「許可された在留期間」が空のときだけ表示する「現在の在留期間」（必須）
 var _CSP_OPTS = (function(){ var a=['']; for(var m=1;m<=60;m++){ var y=Math.floor(m/12), mo=m%12, l=''; if(y>0) l+=y+'年'; if(mo>0) l+=mo+'月'; a.push(l);} a.push('その他'); return a; })();
 var _cspNeed = false;
-function _cspIsTarget(){ return /^(tokutei|gijinkoku|tokutei2_person|jisshu2|jisshu3)_(koushin|henkou)$/.test(type||''); }
+function _cspIsTarget(){ return /^(tokutei|gijinkoku|mibun|tokutei2_person|jisshu2|jisshu3)_(koushin|henkou)$/.test(type||''); }
 function blockCurStayPeriod() {
   var h = '<div class="card" id="curStayCard" style="display:none;"><div class="section-title">現在の在留期間（げんざいの ざいりゅうきかん）</div>';
   h += '<div class="field"><label>今もっている在留カードの在留期間（いま もっている ざいりゅうカードの ざいりゅうきかん）<span class="req">*</span></label>';
@@ -1974,6 +1975,12 @@ function buildForm(t) {
     case 'jisshu3_koushin':
       // ver.20261102.03: 特定技能1号・変更/更新がベース。削除＝特定技能で初めて来日した日・技能試験・日本語試験／追加＝本人のこと・技能実習について（基礎級/随時3級の合格日・3号の一時帰国・前回からの変更）・職歴
       return blockBasic() + blockJisshuPersonal(t) + blockMarried() + blockCurStayPeriod() + blockJisshuExtra(t) + blockJisshuWork() + blockContact(false, true);
+    case 'mibun_nintei':
+      // ver.20261224.01: 身分系（日本人の配偶者等・永住者の配偶者等・定住者）。特定技能・技人国の質問（技能試験・日本語試験・学歴など）は聞かない
+      return blockBasic() + blockContact(false, false);
+    case 'mibun_koushin':
+    case 'mibun_henkou':
+      return blockBasic() + blockCurStayPeriod() + blockContact(false, true);
     case 'kazoku_nintei':
     case 'kazoku_henkou':
     case 'kazoku_koushin':
@@ -9758,6 +9765,9 @@ var TYPE_LABELS = {
   gijinkoku_nintei: { cat:'技人国', kind:'認定', catClass:'badge-gijinkoku', kindClass:'badge-nintei' },
   gijinkoku_koushin:{ cat:'技人国', kind:'更新', catClass:'badge-gijinkoku', kindClass:'badge-koushin' },
   gijinkoku_henkou: { cat:'技人国', kind:'変更', catClass:'badge-gijinkoku', kindClass:'badge-koushin' },
+  mibun_nintei:     { cat:'身分系', kind:'認定', catClass:'badge-gijinkoku', kindClass:'badge-nintei' },
+  mibun_koushin:    { cat:'身分系', kind:'更新', catClass:'badge-gijinkoku', kindClass:'badge-koushin' },
+  mibun_henkou:     { cat:'身分系', kind:'変更', catClass:'badge-gijinkoku', kindClass:'badge-koushin' },
   jisshu1_nintei:   { cat:'技能実習1号', kind:'認定', catClass:'badge-jisshu', kindClass:'badge-nintei' },
   jisshu3_nintei:   { cat:'技能実習3号', kind:'認定', catClass:'badge-jisshu', kindClass:'badge-nintei' },
   jisshu2_henkou:   { cat:'技能実習2号', kind:'変更', catClass:'badge-jisshu', kindClass:'badge-koushin' },
